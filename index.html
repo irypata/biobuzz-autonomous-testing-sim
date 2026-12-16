@@ -1,0 +1,1923 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0b0d12">
+<title>FTC BioBuzz Simulator</title>
+<meta name="claude:search" content="A 2D top-down FIRST Tech Challenge BioBuzz robot simulator with a Pedro Pathing follower and an in-browser Java compiler. Paste your Java OpModes (several classes at once), pick one, and run it on a virtual mecanum robot that intakes pollen, launches it into a tipping hive and flowers, and parks. Driver Station style header, live graphs, syntax-highlighted editor. Keyboard, touch joysticks or gamepad. Dark UI.">
+<style>
+:root{
+  --bg:#0b0d12;--bg2:#10131a;--panel:#151922;--panel2:#1a1f2a;--line:#252b38;--line2:#323a4b;
+  --fg:#e8ebf2;--dim:#8a93a6;--faint:#5b6478;
+  --acc:#ffb020;--acc2:#ffd166;--go:#22c55e;--stop:#ef4444;--red:#ff4d5e;--blue:#3d8bff;--cyan:#22d3ee;
+  --mono:ui-monospace,"SF Mono","JetBrains Mono",Menlo,Consolas,monospace;
+  --r:12px;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,Inter,sans-serif;-webkit-text-size-adjust:100%;-webkit-tap-highlight-color:transparent}
+body{background:radial-gradient(1200px 600px at 20% -10%,#1a1530 0%,transparent 60%),radial-gradient(900px 500px at 110% 10%,#0f2233 0%,transparent 55%),var(--bg);min-height:100vh}
+button,select,input{font:inherit;color:var(--fg)}
+button,select{background:var(--panel2);border:1px solid var(--line2);border-radius:10px;padding:6px 12px;min-height:36px;transition:background .15s,border-color .15s,transform .05s}
+button{cursor:pointer;font-weight:600}
+button:hover,select:hover{border-color:#46506a}
+button:active{transform:translateY(1px)}
+button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+select{appearance:none;-webkit-appearance:none;padding-right:28px;background-image:linear-gradient(45deg,transparent 50%,var(--dim) 50%),linear-gradient(135deg,var(--dim) 50%,transparent 50%);background-position:calc(100% - 15px) 52%,calc(100% - 10px) 52%;background-size:5px 5px;background-repeat:no-repeat}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+/* ---------- header: Driver Station strip ---------- */
+header{position:sticky;top:0;z-index:5;background:rgba(11,13,18,.82);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-bottom:1px solid var(--line);padding:8px 10px calc(8px);display:flex;flex-direction:column;gap:8px}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:8px;font-weight:800;letter-spacing:.04em;font-size:13px;white-space:nowrap}
+.brand svg{width:24px;height:24px;flex:none}
+.brand small{display:block;font-weight:500;color:var(--dim);letter-spacing:.02em;font-size:11px}
+.grow{flex:1}
+#tpl{max-width:220px;min-width:0}
+.seg{display:flex;background:var(--panel);border:1px solid var(--line2);border-radius:10px;padding:2px;gap:2px}
+.seg select{border:0;background-color:transparent;min-height:30px}
+.ds{display:grid;grid-template-columns:auto 1fr auto;gap:8px;align-items:stretch}
+.ctl{display:flex;gap:6px}
+.ctl button{min-width:64px;letter-spacing:.04em}
+#bInit{background:#2a3142;border-color:#3a4358}
+#bStart{background:linear-gradient(180deg,#2bd46a,#16a34a);border-color:#16a34a;color:#04220f}
+#bStop{background:linear-gradient(180deg,#f87171,#dc2626);border-color:#dc2626;color:#2a0505}
+#bReset{min-width:40px;padding:6px 10px}
+.clock{display:flex;align-items:center;justify-content:center;gap:10px;background:var(--panel);border:1px solid var(--line2);border-radius:10px;padding:2px 12px;min-width:0}
+#timer{font:800 24px/1 var(--mono);letter-spacing:.02em;font-variant-numeric:tabular-nums}
+#status{font:700 10px/1 var(--mono);letter-spacing:.12em;padding:5px 8px;border-radius:999px;background:#232a38;color:var(--dim);white-space:nowrap}
+#status[data-s="RUNNING"]{background:rgba(34,197,94,.16);color:#4ade80}
+#status[data-s="INIT"]{background:rgba(255,176,32,.16);color:var(--acc2)}
+#status[data-s="STOPPED"],#status[data-s="STOPPING"]{background:rgba(239,68,68,.16);color:#fca5a5}
+.score{display:flex;flex-direction:column;align-items:center;justify-content:center;min-width:74px;border-radius:10px;padding:2px 10px;background:linear-gradient(180deg,rgba(255,77,94,.25),rgba(255,77,94,.08));border:1px solid rgba(255,77,94,.45)}
+.score.blue{background:linear-gradient(180deg,rgba(61,139,255,.25),rgba(61,139,255,.08));border-color:rgba(61,139,255,.5)}
+.score b{font:800 22px/1 var(--mono);font-variant-numeric:tabular-nums}
+.score span{font:700 9px/1.2 var(--mono);letter-spacing:.12em;color:var(--dim)}
+.prog{height:3px;border-radius:2px;background:var(--line);overflow:hidden;margin:-4px 0 0}
+.prog i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--acc),var(--red));transition:width .2s linear}
+.tabs{display:flex;gap:4px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:3px}
+.tabs button{flex:1;border:0;background:transparent;min-height:30px;color:var(--dim)}
+.tabs button.on{background:var(--panel2);color:var(--fg);box-shadow:0 1px 0 rgba(255,255,255,.05) inset,0 2px 8px rgba(0,0,0,.3)}
+main{display:block;max-width:1500px;margin:0 auto}
+section{padding:10px}
+body[data-tab="field"] #pCode{display:none}
+body[data-tab="code"] #pField{display:none}
+@media (min-width:900px){
+  .tabs{display:none}
+  main{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:0}
+  body[data-tab] #pCode,body[data-tab] #pField{display:block}
+  #pCode{border-left:1px solid var(--line)}
+}
+button{white-space:nowrap}
+@media (max-width:640px){
+  .brand small{display:none}
+  .ds{grid-template-columns:1fr auto}
+  .ctl{grid-column:1/-1}
+  .ctl button{flex:1;min-width:0;padding:6px 8px}
+  #bReset{flex:none}
+  .clock{justify-content:space-between;padding:4px 12px}
+  #timer{font-size:22px}
+  #tpl{max-width:none;flex:1}
+  .seg{width:100%}.seg select{flex:1}
+}
+.card{background:linear-gradient(180deg,var(--panel),var(--bg2));border:1px solid var(--line);border-radius:var(--r);padding:10px 12px}
+.card h3{margin:0 0 8px;font:700 10px/1 var(--mono);letter-spacing:.14em;color:var(--dim);text-transform:uppercase;display:flex;align-items:center;gap:8px}
+.card h3 .grow{height:1px;background:var(--line)}
+</style>
+</head>
+<body data-tab="field">
+<header>
+  <div class="row">
+    <div class="brand"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l8.66 5v10L12 22l-8.66-5V7z" fill="#ffb020"/><path d="M12 6.5l4.76 2.75v5.5L12 17.5l-4.76-2.75v-5.5z" fill="#0b0d12"/><circle cx="12" cy="12" r="2.4" fill="#ffd166"/></svg><div>BIOBUZZ SIM<small>FTC · Pedro Pathing</small></div></div>
+    <span class="grow"></span>
+    <select id="tpl" aria-label="Program"></select>
+    <div class="seg">
+      <select id="speed" aria-label="Sim speed"><option value=".5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option><option value="4">4×</option></select>
+      <select id="timerMode" aria-label="Match timer"><option value="30">Auto 0:30</option><option value="120">TeleOp 2:00</option><option value="0">Free run</option></select>
+    </div>
+  </div>
+  <div class="ds">
+    <div class="ctl">
+      <button id="bInit">INIT</button>
+      <button id="bStart">▶ START</button>
+      <button id="bStop">■ STOP</button>
+      <button id="bReset" title="Reset field" aria-label="Reset field">⟲</button>
+    </div>
+    <div class="clock"><span id="timer">0:30</span><span id="status" data-s="IDLE">IDLE</span></div>
+    <div class="score" id="scoreChip"><b id="scoreBig">0</b><span id="scoreLbl">RED PTS</span></div>
+  </div>
+  <div class="prog"><i id="progBar"></i></div>
+  <div class="tabs"><button data-tab="field" class="on">Field</button><button data-tab="code">Code</button></div>
+</header>
+<main>
+<section id="pField">
+<style>
+.cwrap{position:relative;display:flex;justify-content:center}
+canvas#cv{display:block;border-radius:14px;touch-action:none;background:#1b1f27;box-shadow:0 0 0 1px #2a3140,0 18px 50px rgba(0,0,0,.55),0 0 80px rgba(255,176,32,.05)}
+#tele{position:absolute;left:12px;top:12px;margin:0;padding:6px 8px;max-width:55%;font:11px/1.4 var(--mono);color:#e8ffe9;background:rgba(6,10,14,.7);backdrop-filter:blur(4px);border:1px solid rgba(255,255,255,.08);border-radius:8px;pointer-events:none;white-space:pre-wrap}
+#tele:empty{display:none}
+#hud{position:absolute;right:12px;bottom:12px;display:flex;gap:6px;pointer-events:none;flex-wrap:wrap;justify-content:flex-end;max-width:70%}
+.pill{font:600 10.5px/1 var(--mono);padding:5px 7px;border-radius:7px;background:rgba(6,10,14,.72);border:1px solid rgba(255,255,255,.08);color:#cfd6e4;white-space:nowrap;font-variant-numeric:tabular-nums}
+.pill b{color:#fff}
+#scoreBar{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;margin-top:10px}
+#scoreBar div{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:6px 4px;text-align:center;min-width:0}
+#scoreBar b{display:block;font:800 16px/1.1 var(--mono);font-variant-numeric:tabular-nums}
+#scoreBar span{font:600 9px/1 var(--mono);letter-spacing:.08em;color:var(--dim);text-transform:uppercase}
+#scoreBar div.hot b{color:var(--acc)}
+@media (max-width:520px){#scoreBar{gap:4px}#scoreBar b{font-size:14px}#scoreBar span{font-size:8px;letter-spacing:.02em}.pill{font-size:9px;padding:4px 5px}#hud{right:8px;bottom:8px;gap:4px}}
+#graphCard{margin-top:10px}
+#graph{display:block;width:100%;height:84px}
+.legend{display:flex;gap:12px;font:600 10px/1 var(--mono);color:var(--dim);margin-left:auto;letter-spacing:.04em;text-transform:none}
+.legend i{display:inline-block;width:10px;height:3px;border-radius:2px;margin-right:4px;vertical-align:middle}
+#pad{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:10px;user-select:none;-webkit-user-select:none;touch-action:none}
+.stick{position:relative;width:108px;height:108px;border-radius:50%;background:radial-gradient(circle at 50% 40%,#232a37,#12151c 70%);border:1px solid var(--line2);box-shadow:inset 0 2px 10px rgba(0,0,0,.6);flex:none;touch-action:none}
+.stick::before{content:"";position:absolute;inset:22%;border-radius:50%;border:1px dashed #2f3747}
+.stick i{position:absolute;left:50%;top:50%;width:48px;height:48px;margin:-24px 0 0 -24px;border-radius:50%;background:radial-gradient(circle at 40% 35%,#ffd166,#ffb020 55%,#c27c00);box-shadow:0 4px 12px rgba(0,0,0,.5);pointer-events:none}
+.bgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:5px;flex:1;max-width:280px}
+.bgrid button{min-height:32px;padding:2px;font:700 12px var(--mono);touch-action:none;user-select:none;-webkit-user-select:none;border-radius:8px}
+.bgrid button[data-b="a"]{color:#4ade80}.bgrid button[data-b="b"]{color:#f87171}.bgrid button[data-b="x"]{color:#60a5fa}.bgrid button[data-b="y"]{color:#facc15}
+.bgrid button.on{background:var(--acc);color:#1a1200;border-color:var(--acc)}
+.opts{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px 14px;color:var(--dim);font-size:12.5px;align-items:center}
+.opts label{display:flex;gap:8px;align-items:center;justify-content:space-between;min-height:30px}
+.opts select{min-height:30px;padding:3px 26px 3px 8px;font-size:12px;max-width:62%}
+.sw{position:relative;width:34px;height:20px;flex:none;appearance:none;-webkit-appearance:none;background:#2a3142;border-radius:999px;margin:0;cursor:pointer;transition:background .15s}
+.sw::after{content:"";position:absolute;left:3px;top:3px;width:14px;height:14px;border-radius:50%;background:#cbd2df;transition:transform .15s}
+.sw:checked{background:var(--acc)}.sw:checked::after{transform:translateX(14px);background:#1a1200}
+#padStat{grid-column:1/-1;font:600 11px var(--mono);color:var(--faint)}
+details.kb{margin-top:10px;color:var(--dim);font-size:12px}
+details summary{cursor:pointer;font-weight:600;color:#b7bfd0}
+kbd{font:600 11px var(--mono);background:#232a37;border:1px solid #333c4e;border-bottom-width:2px;border-radius:5px;padding:1px 5px;color:#e5e9f0}
+</style>
+<div class="cwrap"><canvas id="cv"></canvas><pre id="tele"></pre><div id="hud"></div></div>
+<div id="scoreBar"></div>
+<div class="card" id="graphCard"><h3>Live <span class="grow"></span><span class="legend"><span><i style="background:#22d3ee"></i>speed</span><span><i style="background:#ffb020"></i>flywheel</span><span><i style="background:#a78bfa"></i>turn</span></span></h3><canvas id="graph"></canvas></div>
+<div id="pad">
+  <div class="stick" id="sL"><i></i></div>
+  <div class="bgrid" id="bg">
+    <button data-b="left_trigger">LT</button><button data-b="left_bumper">LB</button><button data-b="right_bumper">RB</button><button data-b="right_trigger">RT</button>
+    <button data-b="dpad_up">▲</button><button data-b="dpad_down">▼</button><button data-b="dpad_left">◀</button><button data-b="dpad_right">▶</button>
+    <button data-b="a">A</button><button data-b="b">B</button><button data-b="x">X</button><button data-b="y">Y</button>
+  </div>
+  <div class="stick" id="sR"><i></i></div>
+</div>
+<div class="card" style="margin-top:10px">
+<h3>Settings <span class="grow"></span></h3>
+<div class="opts">
+  <label>Path trail <input type="checkbox" class="sw" id="optTrail" checked></label>
+  <label>Aim line <input type="checkbox" class="sw" id="optAim" checked></label>
+  <label>Extra practice pollen <input type="checkbox" class="sw" id="optExtra" checked></label>
+  <label>Block robot under hive <input type="checkbox" class="sw" id="optHiveCol"></label>
+  <label>Hive open cell <select id="hiveStart"><option value="auto">Red ↓ · Blue ↑</option><option value="top">Red ↑ · Blue ↓</option></select></label>
+  <label>Robot size <select id="robSize"><option value="9">18 in</option><option value="8">16 in</option><option value="7">14 in</option><option value="6">12 in</option></select></label>
+  <label>Intake side <select id="inSide"><option value="0">front</option><option value="180">back</option><option value="90">left</option><option value="-90">right</option></select></label>
+  <span id="padStat">Keyboard / touch / gamepad</span>
+</div>
+</div>
+<details class="kb"><summary>Keyboard map</summary>
+<div style="margin-top:6px;line-height:2">
+<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> left stick · <kbd>Q</kbd>/<kbd>E</kbd> turn · <kbd>Space</kbd> A · <kbd>B</kbd> <kbd>X</kbd> <kbd>Y</kbd><br>
+<kbd>R</kbd> LB · <kbd>F</kbd> RB · <kbd>T</kbd> LT · <kbd>G</kbd> RT · arrows = D-pad. A USB/Bluetooth gamepad works too (press a button once to wake it).
+</div></details>
+</section>
+<section id="pCode">
+<style>
+.chead{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;color:var(--dim);font-size:12px}
+.chead button{min-height:30px;padding:3px 10px;font-size:12px}
+#langLbl{font:700 10px/1 var(--mono);letter-spacing:.12em;text-transform:uppercase}
+#opRow{background:var(--panel);border:1px solid var(--line2);border-radius:10px;padding:6px 8px}
+#opRow span{font:700 10px var(--mono);letter-spacing:.1em;color:var(--acc);white-space:nowrap}
+.ed{position:relative;display:flex;height:min(56vh,520px);background:#0a0c10;border:1px solid var(--line2);border-radius:12px;overflow:hidden;box-shadow:inset 0 1px 0 rgba(255,255,255,.03)}
+.ed .gut{flex:none;padding:10px 8px 10px 10px;text-align:right;color:#3c4558;font:12px/1.5 var(--mono);white-space:pre;user-select:none;overflow:hidden;border-right:1px solid #171b24;background:#0c0e13;min-width:44px}
+.ed .box{position:relative;flex:1;min-width:0}
+.ed pre,#code{margin:0;position:absolute;inset:0;padding:10px 12px;font:12px/1.5 var(--mono);tab-size:4;white-space:pre;overflow:auto;border:0;letter-spacing:0;word-spacing:0}
+.ed pre{pointer-events:none;color:#cdd3de}
+#code{background:transparent;color:transparent;caret-color:var(--acc);resize:none;outline:none;-webkit-text-fill-color:transparent}
+#empty{position:absolute;inset:0;z-index:2;display:none;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:20px;text-align:center;pointer-events:none}
+#empty.on{display:flex}
+#empty .eh{font-weight:800;font-size:18px;color:var(--fg)}
+#empty .es{max-width:380px;color:var(--dim);font-size:13px}
+#empty .es code{color:#ffcb6b;font:12px var(--mono)}
+#empty .eb{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;pointer-events:auto}
+#bPaste{background:var(--acc);border-color:var(--acc);color:#1a1200}
+#code::selection{background:rgba(255,176,32,.28)}
+.tk-k{color:#c792ea}.tk-t{color:#82aaff}.tk-s{color:#c3e88d}.tk-n{color:#f78c6c}.tk-c{color:#5c6773;font-style:italic}.tk-a{color:#ffcb6b}.tk-f{color:#89ddff}
+#log{margin:10px 0 0;min-height:64px;max-height:160px;overflow:auto;background:#0a0c10;border:1px solid var(--line);border-radius:12px;padding:8px 10px;font:11.5px/1.5 var(--mono);color:#9aa5b8;white-space:pre-wrap}
+#log div{padding:1px 0}
+#log .err{color:#ff8a8f}
+#log .ok{color:#4ade80}
+#hwNames{width:100%;background:#0a0c10;color:#d7dae0;border:1px solid var(--line2);border-radius:10px;padding:8px;font:12px/1.4 var(--mono)}
+.api{margin-top:10px;font-size:12.5px;color:var(--dim);background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.api code{color:#ffcb6b;font:11.5px var(--mono)}
+.api ul{margin:6px 0 8px;padding-left:18px}
+.api li{margin:3px 0}
+</style>
+<div class="chead"><span id="langLbl">OpMode</span><button id="bRestore">Restore template</button></div>
+<div class="chead" id="opRow" style="display:none"><span>RUN OPMODE</span><select id="opSel" style="flex:1;min-width:0;min-height:32px"></select></div>
+<div class="ed"><div class="gut" id="gut">1</div><div class="box"><pre id="hl" aria-hidden="true"></pre><div id="empty"><div class="eh">Paste your code here</div><div class="es">Paste every Java file you use, one after another: your OpModes and helper classes such as a <code>Robot</code> base class. Each OpMode then appears in a picker so you can run any of them.</div><div class="eb"><button id="bPaste">📋 Paste from clipboard</button><button id="bDemo">Load a demo auto</button></div></div><textarea id="code" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" aria-label="OpMode code"></textarea></div></div>
+<pre id="log"></pre>
+<details class="api" id="hwBox"><summary>Hardware names and wiring</summary>
+<div style="margin:4px 0">Your code can use any device names. Map each one to a simulator device with lines like <code>frontLeft = leftFront</code>. Simulator devices: <code>leftFront rightFront leftBack rightBack intake shooter feeder imu odo intakeSensor</code>, or <code>dummy</code>. Obvious names (leftFront, flywheel, intake...) are matched automatically; anything else becomes a harmless dummy and the log says so.</div>
+<textarea id="hwNames" rows="4" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" placeholder="frontLeft = leftFront&#10;launcher = shooter&#10;kicker = feeder"></textarea>
+<label style="display:flex;gap:6px;align-items:center;margin-top:6px">Wheel wiring
+<select id="wiring"><option value="auto">Auto (Java: left motors mirrored)</option><option value="L">Left motors mirrored (reverse left in code)</option><option value="R">Right motors mirrored (reverse right in code)</option><option value="0">None (positive = forward)</option></select></label>
+</details>
+<details class="api"><summary>Java support (read this)</summary>
+Paste a real FTC OpMode: <code>LinearOpMode</code> (<code>runOpMode</code>) or iterative <code>OpMode</code> (<code>init / init_loop / start / loop / stop</code>), with Pedro Pathing calls. The page translates it to JavaScript in your browser, so nothing is uploaded. Imports and annotations are ignored.
+<ul>
+<li><b>Works:</b> classes, fields, methods, static members, enums, <code>switch</code> (classic and arrow), arrays, <code>ArrayList/HashMap</code>, lambdas, generics, <code>String.format</code>, <code>ElapsedTime</code>, <code>telemetry</code> (also <code>addData("x","%.2f",v)</code>), motors including <code>RUN_TO_POSITION</code> encoders, <code>Servo</code>, IMU yaw, gamepad, Pedro <code>Follower/Pose/BezierLine/BezierCurve/PathChain/Timer</code> and the <code>Constants</code> / <code>FollowerBuilder</code> config code.</li>
+<li><b>Not supported:</b> anonymous classes (<code>new X() { ... }</code>), <code>this(...)</code> constructor chaining, two overloads with the same number of arguments, switch expressions, local classes, try-with-resources, threads, cameras/vision, and real sensors (they read a constant, the log tells you). Error messages show the Java line number.</li>
+<li><b>Several files:</b> paste all your classes one after another (OpModes plus helper classes like a Robot or Constants class). Every OpMode found appears in a "Run OpMode" picker above the log, so you can switch between your autonomouses. Helper classes that call <code>opMode.sleep()</code>, <code>opMode.opModeIsActive()</code>, <code>opMode.telemetry</code> and so on work.</li>
+<li>Loops like <code>while (opModeIsActive())</code> do not need <code>idle()</code>: the sim advances one step per check.</li>
+</ul></details>
+<details class="api"><summary>API reference (JavaScript mode)</summary>
+<b>Structure:</b> define <code>async function runOpMode()</code>. Call <code>await waitForStart()</code>, then loop <code>while (opModeIsActive()) { ...; await idle(); }</code>. Every loop needs an <code>await</code> or the page freezes.
+<ul>
+<li><b>Coordinates</b> (same as Pedro Pathing): inches, origin at the bottom-left corner of the field, x right, y up, 0–144. Heading 0 faces right, counter-clockwise positive. Pedro and <code>Pose</code> use radians; <code>imu</code> and <code>odo.getHeading()</code> use degrees. <code>Math.toRadians</code> and <code>Math.toDegrees</code> are available.</li>
+<li><b>hardwareMap.get(name)</b>: motors <code>leftFront rightFront leftBack rightBack intake shooter</code>, servo <code>feeder</code>, plus <code>imu</code>, <code>odo</code>, <code>intakeSensor</code></li>
+<li><b>Motor:</b> <code>setPower(p)</code> <code>setVelocity(ticksPerSec)</code> <code>getVelocity()</code> <code>setDirection("REVERSE")</code>. Positive = robot forward. Shooter max is 2800 ticks/s.</li>
+<li><b>Servo:</b> <code>feeder.setPosition(0..1)</code>. Crossing 0.7 upward flicks one held element into the flywheel; go back below 0.3 to re-arm.</li>
+<li><b>imu:</b> <code>getYaw()</code> degrees, <code>resetYaw()</code>. <b>odo:</b> <code>getX()</code> <code>getY()</code> <code>getHeading()</code>. <b>intakeSensor:</b> <code>getCount()</code> (max 4), <code>getColor()</code> "yellow" or "red" for the next one out.</li>
+<li><b>gamepad1 / gamepad2:</b> <code>left_stick_x left_stick_y right_stick_x right_stick_y left_trigger right_trigger a b x y left_bumper right_bumper dpad_up dpad_down dpad_left dpad_right</code>. Stick up is negative y, as in FTC.</li>
+<li><b>telemetry:</b> <code>addData(k, v)</code> <code>addLine(s)</code> <code>update()</code></li>
+<li><b>Pedro-style follower:</b> <code>const follower = Constants.createFollower(hardwareMap)</code>, <code>setStartingPose(pose)</code> (places the sim robot there), <code>pathBuilder().addPath(new BezierLine(a, b)).setLinearHeadingInterpolation(h0, h1).build()</code>, <code>new BezierCurve(p0, p1, p2, ...)</code> with any number of control points, <code>followPath(chain, holdEnd)</code>, <code>isBusy()</code>, <code>update()</code> (call every loop), <code>holdPoint(pose)</code>, <code>breakFollowing()</code>, <code>setMaxPower(p)</code>, <code>getPose()</code>, <code>startTeleopDrive()</code>, <code>setTeleOpDrive(forward, strafeLeft, turnCCW, robotCentric)</code>. Heading modes: <code>setLinearHeadingInterpolation</code>, <code>setConstantHeadingInterpolation</code>, <code>setTangentHeadingInterpolation</code>. Also <code>new Pose(x, y, heading)</code> and <code>new Timer()</code>.</li>
+<li><b>Simple helpers:</b> <code>await driveTo(x, y, power)</code> <code>await turnTo(deg, power)</code> <code>mecanumDrive(forward, strafeRight, turnClockwise)</code> <code>sleep(ms)</code> <code>idle()</code> <code>getRuntime()</code> <code>print(...)</code></li>
+<li><b>FIELD:</b> <code>RED_CELL {x, topY, bottomY, z}</code> <code>FLOWERS [{x, y}]</code> <code>LOADING_ZONE_RED {x, y}</code> <code>MAX_EXIT_SPEED</code></li>
+</ul>
+<b>Physics:</b> 18 in mecanum robot (max about 55 in/s, holds up to 4 elements). The flywheel fires out the front at 60° from 10 in high at 260 in/s times flywheel speed, so each shot needs the right power for its distance. A launch that passes through the up-facing HIVE CELL opening tips the hive (20 pts, then the other face is up). A shot dropping through a FLOWER's 4 in opening scores once 60 s remain in TeleOp.
+</details>
+</section>
+</main>
+<script src="java.js"></script>
+<script>
+(function(){
+'use strict';
+const $=id=>document.getElementById(id);
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const HALF=72, DT=1/120;
+Math.toRadians=Math.toRadians||(d=>d*Math.PI/180);
+Math.toDegrees=Math.toDegrees||(r=>r*180/Math.PI);
+
+/* ---------- BIOBUZZ layout. Sizes from the manual; placements marked (assumed) are my guess. ---------- */
+const P={angle:60*Math.PI/180, exitZ:10, vmax:260, g:386};
+const RAD={P:1.4,N:1.8};                       // pollen 2.8 in, nectar 3.6 in
+const HV={halfW:24.73,halfD:19.475,cellHalf:10,zLo:24,zHi:64,xc:[-12.35,12.35]}; // frame 49.46 x 38.95, cell opening 20 x 14 (cell xc, which wall each face looks at: assumed)
+const FL={z:21.5,r:2,off:3.5,pos:[[-72+3.5,-24],[24,-72+3.5],[72-3.5,24],[-24,72-3.5]]};   // 4 in opening, 21.5 in up; one per wall, 48 in from a corner, rotationally symmetric (centre-origin x,y)
+const LZ=[{x0:-72,x1:-61,y0:14,y1:37},{x0:61,x1:72,y0:-37,y1:-14}];   // loading zones 23 x 11 (assumed corners)
+const GD=[{x0:-72,x1:-49,y0:-72,y1:-70},{x0:49,x1:72,y0:70,y1:72}];    // gardens 23 x 2 (assumed corners)
+let RH=9;
+const MAXV=55, MAXW=4.0, ACC=160, ACCW=18;
+const FIELD=Object.freeze({SIZE:144,MAX_EXIT_SPEED:P.vmax,
+  RED_CELL:Object.freeze({x:HV.xc[0]+72,topY:72+HV.halfD,bottomY:72-HV.halfD,z:(HV.zLo+HV.zHi)/2}),
+  BLUE_CELL:Object.freeze({x:HV.xc[1]+72,topY:72+HV.halfD,bottomY:72-HV.halfD,z:(HV.zLo+HV.zHi)/2}),
+  FLOWERS:Object.freeze(FL.pos.map(q=>({x:q[0]+72,y:q[1]+72,z:FL.z}))),
+  LOADING_ZONE_RED:Object.freeze({x:5.5,y:97.5}),LOADING_ZONE_BLUE:Object.freeze({x:138.5,y:46.5})});
+const gauss=()=>{let u=0;for(let i=0;i<6;i++)u+=Math.random();return (u-3)/0.7071;};
+const normDeg=a=>{a%=360;if(a>180)a-=360;if(a<=-180)a+=360;return a;};
+const normRad=a=>Math.atan2(Math.sin(a),Math.cos(a));
+
+/* ---------- OpMode templates ---------- */
+const TEMPLATES=[
+{id:'paste',name:'▸ Your code (paste here)',timer:30,code:''},
+{id:'jauto',name:'Java: Auto (Pedro, LinearOpMode demo)',timer:30,code:
+`package org.firstinspires.ftc.teamcode;
+
+import com.pedropathing.follower.Follower;
+import com.pedropathing.geometry.BezierCurve;
+import com.pedropathing.geometry.BezierLine;
+import com.pedropathing.geometry.Pose;
+import com.pedropathing.paths.PathChain;
+import com.qualcomm.robotcore.eventloop.opmode.Autonomous;
+import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
+import com.qualcomm.robotcore.hardware.DcMotorEx;
+import com.qualcomm.robotcore.hardware.Servo;
+
+// BioBuzz auto: shoot top, bottom, top, bottom (4 hive tips), then park.
+@Autonomous(name = "BioBuzz Auto (Java)")
+public class BioBuzzAuto extends LinearOpMode {
+  // Hive cell opening (inches, Pedro field coordinates)
+  static final double CELL_X = 59.65, CELL_TOP_Y = 91.475, CELL_BOTTOM_Y = 52.525, CELL_Z = 51;
+
+  private Follower follower;
+  private DcMotorEx shooter;
+  private Servo feeder;
+
+  private final Pose startPose = new Pose(9, 36, 0);
+  private final Pose topPose = aimPose(30, 125, CELL_X, CELL_TOP_Y);
+  private final Pose bottomPose = aimPose(30, 19, CELL_X, CELL_BOTTOM_Y);
+  private final Pose parkPose = new Pose(9, 12, 0);
+
+  private static Pose aimPose(double x, double y, double tx, double ty) {
+    return new Pose(x, y, Math.atan2(ty - y, tx - x));
+  }
+
+  // Flywheel power so the element passes through the cell opening
+  private double powerFor(Pose from, double tx, double ty) {
+    double d = Math.hypot(tx - from.getX(), ty - from.getY()) - 7;
+    double v2 = 772 * d * d / (1.732 * d - (CELL_Z - 10));
+    return Math.min(1.0, Math.sqrt(v2) / 260.0);
+  }
+
+  private void follow(PathChain chain) {
+    follower.followPath(chain, true);
+    while (opModeIsActive() && follower.isBusy()) {
+      follower.update();
+    }
+  }
+
+  private void shootOne(double power) {
+    shooter.setPower(power);
+    while (opModeIsActive() && shooter.getVelocity() < power * 2800 * 0.97) {
+      // wait for the flywheel to spin up
+    }
+    feeder.setPosition(1.0);
+    sleep(220);
+    feeder.setPosition(0.0);
+    sleep(150);
+  }
+
+  @Override
+  public void runOpMode() {
+    follower = Constants.createFollower(hardwareMap);
+    shooter = hardwareMap.get(DcMotorEx.class, "shooter");
+    feeder = hardwareMap.get(Servo.class, "feeder");
+    follower.setStartingPose(startPose);
+    feeder.setPosition(0.0);
+
+    PathChain toTop = follower.pathBuilder()
+        .addPath(new BezierCurve(startPose, new Pose(24, 70), topPose))
+        .setLinearHeadingInterpolation(startPose.getHeading(), topPose.getHeading())
+        .build();
+    // Curve around the left side of the hive (frame spans x 47..97, y 52..91)
+    PathChain topToBottom = follower.pathBuilder()
+        .addPath(new BezierCurve(topPose, new Pose(14, 105), new Pose(14, 45), bottomPose))
+        .setLinearHeadingInterpolation(topPose.getHeading(), bottomPose.getHeading())
+        .build();
+    PathChain bottomToTop = follower.pathBuilder()
+        .addPath(new BezierCurve(bottomPose, new Pose(14, 45), new Pose(14, 105), topPose))
+        .setLinearHeadingInterpolation(bottomPose.getHeading(), topPose.getHeading())
+        .build();
+    PathChain toPark = follower.pathBuilder()
+        .addPath(new BezierLine(bottomPose, parkPose))
+        .setLinearHeadingInterpolation(bottomPose.getHeading(), parkPose.getHeading())
+        .build();
+
+    double pTop = powerFor(topPose, CELL_X, CELL_TOP_Y);
+    double pBottom = powerFor(bottomPose, CELL_X, CELL_BOTTOM_Y);
+    telemetry.addData("power top/bottom", "%.2f / %.2f", pTop, pBottom);
+    telemetry.update();
+
+    waitForStart();
+
+    shooter.setPower(pTop);
+    follow(toTop);
+    shootOne(pTop);        // tip 1
+    follow(topToBottom);
+    shootOne(pBottom);     // tip 2
+    follow(bottomToTop);
+    shootOne(pTop);        // tip 3
+    follow(topToBottom);
+    shootOne(pBottom);     // tip 4
+    shooter.setPower(0);
+    follow(toPark);        // PARK in the loading zone
+
+    telemetry.addLine("Auto done");
+    telemetry.update();
+  }
+}
+`},
+{id:'jstate',name:'Java: Auto (Pedro, OpMode state machine)',timer:30,code:
+`package org.firstinspires.ftc.teamcode;
+
+import com.pedropathing.follower.Follower;
+import com.pedropathing.geometry.BezierCurve;
+import com.pedropathing.geometry.BezierLine;
+import com.pedropathing.geometry.Pose;
+import com.pedropathing.paths.PathChain;
+import com.pedropathing.util.Timer;
+import com.qualcomm.robotcore.eventloop.opmode.Autonomous;
+import com.qualcomm.robotcore.eventloop.opmode.OpMode;
+import com.qualcomm.robotcore.hardware.DcMotorEx;
+import com.qualcomm.robotcore.hardware.Servo;
+
+// Same route as the LinearOpMode auto, written the way Pedro's examples are: init / loop with switch(pathState).
+@Autonomous(name = "BioBuzz State Auto (Java)")
+public class BioBuzzStateAuto extends OpMode {
+  static final double CELL_X = 59.65, CELL_TOP_Y = 91.475, CELL_BOTTOM_Y = 52.525, CELL_Z = 51;
+
+  private Follower follower;
+  private Timer pathTimer, opmodeTimer;
+  private DcMotorEx shooter;
+  private Servo feeder;
+
+  private final Pose startPose = new Pose(9, 36, 0);
+  private final Pose topPose = aimPose(30, 125, CELL_X, CELL_TOP_Y);
+  private final Pose bottomPose = aimPose(30, 19, CELL_X, CELL_BOTTOM_Y);
+  private final Pose parkPose = new Pose(9, 12, 0);
+  private PathChain toTop, topToBottom, bottomToTop, toPark;
+
+  private int pathState = 0;
+  private int shots = 0;
+  private double pTop, pBottom, power;
+
+  private static Pose aimPose(double x, double y, double tx, double ty) {
+    return new Pose(x, y, Math.atan2(ty - y, tx - x));
+  }
+
+  private double powerFor(Pose from, double tx, double ty) {
+    double d = Math.hypot(tx - from.getX(), ty - from.getY()) - 7;
+    double v2 = 772 * d * d / (1.732 * d - (CELL_Z - 10));
+    return Math.min(1.0, Math.sqrt(v2) / 260.0);
+  }
+
+  public void buildPaths() {
+    toTop = follower.pathBuilder()
+        .addPath(new BezierCurve(startPose, new Pose(24, 70), topPose))
+        .setLinearHeadingInterpolation(startPose.getHeading(), topPose.getHeading())
+        .build();
+    topToBottom = follower.pathBuilder()
+        .addPath(new BezierCurve(topPose, new Pose(14, 105), new Pose(14, 45), bottomPose))
+        .setLinearHeadingInterpolation(topPose.getHeading(), bottomPose.getHeading())
+        .build();
+    bottomToTop = follower.pathBuilder()
+        .addPath(new BezierCurve(bottomPose, new Pose(14, 45), new Pose(14, 105), topPose))
+        .setLinearHeadingInterpolation(bottomPose.getHeading(), topPose.getHeading())
+        .build();
+    toPark = follower.pathBuilder()
+        .addPath(new BezierLine(bottomPose, parkPose))
+        .setLinearHeadingInterpolation(bottomPose.getHeading(), parkPose.getHeading())
+        .build();
+  }
+
+  public void setPathState(int state) {
+    pathState = state;
+    pathTimer.resetTimer();
+  }
+
+  public void autonomousPathUpdate() {
+    switch (pathState) {
+      case 0:                               // drive to the top shooting spot
+        power = pTop;
+        shooter.setPower(power);
+        follower.followPath(toTop, true);
+        setPathState(1);
+        break;
+      case 1:                               // arrived?
+        if (!follower.isBusy()) {
+          setPathState(2);
+        }
+        break;
+      case 2:                               // wait for the flywheel, then feed one element
+        if (shooter.getVelocity() >= power * 2800 * 0.97) {
+          feeder.setPosition(1.0);
+          setPathState(3);
+        }
+        break;
+      case 3:
+        if (pathTimer.getElapsedTimeSeconds() > 0.22) {
+          feeder.setPosition(0.0);
+          setPathState(4);
+        }
+        break;
+      case 4:
+        if (pathTimer.getElapsedTimeSeconds() > 0.15) {
+          shots++;
+          if (shots >= 4) {
+            shooter.setPower(0);
+            follower.followPath(toPark, true);
+            setPathState(5);
+          } else if (shots % 2 == 1) {
+            power = pBottom;
+            shooter.setPower(power);
+            follower.followPath(topToBottom, true);
+            setPathState(1);
+          } else {
+            power = pTop;
+            shooter.setPower(power);
+            follower.followPath(bottomToTop, true);
+            setPathState(1);
+          }
+        }
+        break;
+      case 5:
+        if (!follower.isBusy()) {
+          setPathState(-1);
+        }
+        break;
+      default:
+        break;
+    }
+  }
+
+  @Override
+  public void init() {
+    pathTimer = new Timer();
+    opmodeTimer = new Timer();
+    follower = Constants.createFollower(hardwareMap);
+    shooter = hardwareMap.get(DcMotorEx.class, "shooter");
+    feeder = hardwareMap.get(Servo.class, "feeder");
+    follower.setStartingPose(startPose);
+    buildPaths();
+    pTop = powerFor(topPose, CELL_X, CELL_TOP_Y);
+    pBottom = powerFor(bottomPose, CELL_X, CELL_BOTTOM_Y);
+    feeder.setPosition(0.0);
+  }
+
+  @Override
+  public void start() {
+    opmodeTimer.resetTimer();
+    setPathState(0);
+  }
+
+  @Override
+  public void loop() {
+    follower.update();
+    autonomousPathUpdate();
+    telemetry.addData("path state", pathState);
+    telemetry.addData("shots", shots);
+    telemetry.addData("x", follower.getPose().getX());
+    telemetry.addData("y", follower.getPose().getY());
+    telemetry.addData("heading", Math.toDegrees(follower.getPose().getHeading()));
+    telemetry.update();
+  }
+}
+`},
+{id:'jtele',name:'Java: TeleOp (manual mecanum)',timer:120,code:
+`package org.firstinspires.ftc.teamcode;
+
+import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
+import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
+import com.qualcomm.robotcore.hardware.DcMotor;
+import com.qualcomm.robotcore.hardware.DcMotorEx;
+import com.qualcomm.robotcore.hardware.Servo;
+
+// Keyboard: WASD drive, Q/E turn, Space = A (intake), R = left bumper (spit out),
+// B = shooter on/off, F = right bumper (feed one element), arrows up/down = shooter power.
+@TeleOp(name = "BioBuzz TeleOp (Java)")
+public class BioBuzzTeleOp extends LinearOpMode {
+  @Override
+  public void runOpMode() {
+    DcMotor leftFront = hardwareMap.get(DcMotor.class, "leftFront");
+    DcMotor leftBack = hardwareMap.get(DcMotor.class, "leftBack");
+    DcMotor rightFront = hardwareMap.get(DcMotor.class, "rightFront");
+    DcMotor rightBack = hardwareMap.get(DcMotor.class, "rightBack");
+    DcMotor intake = hardwareMap.get(DcMotor.class, "intake");
+    DcMotorEx shooter = hardwareMap.get(DcMotorEx.class, "shooter");
+    Servo feeder = hardwareMap.get(Servo.class, "feeder");
+
+    leftFront.setDirection(DcMotor.Direction.REVERSE);
+    leftBack.setDirection(DcMotor.Direction.REVERSE);
+    feeder.setPosition(0.0);
+
+    boolean shooterOn = false;
+    boolean bPrev = false, upPrev = false, downPrev = false;
+    double shooterPower = 0.8;
+
+    telemetry.addLine("Press START");
+    telemetry.update();
+    waitForStart();
+
+    while (opModeIsActive()) {
+      double y = -gamepad1.left_stick_y;     // stick up is negative in FTC
+      double x = gamepad1.left_stick_x;
+      double rx = gamepad1.right_stick_x;
+      double denom = Math.max(Math.abs(y) + Math.abs(x) + Math.abs(rx), 1.0);
+      leftFront.setPower((y + x + rx) / denom);
+      leftBack.setPower((y - x + rx) / denom);
+      rightFront.setPower((y - x - rx) / denom);
+      rightBack.setPower((y + x - rx) / denom);
+
+      intake.setPower(gamepad1.a ? 1.0 : (gamepad1.left_bumper ? -1.0 : 0.0));
+
+      if (gamepad1.b && !bPrev) shooterOn = !shooterOn;
+      bPrev = gamepad1.b;
+      if (gamepad1.dpad_up && !upPrev) shooterPower = Math.min(1.0, shooterPower + 0.05);
+      if (gamepad1.dpad_down && !downPrev) shooterPower = Math.max(0.2, shooterPower - 0.05);
+      upPrev = gamepad1.dpad_up;
+      downPrev = gamepad1.dpad_down;
+      shooter.setPower(shooterOn ? shooterPower : 0.0);
+      feeder.setPosition(gamepad1.right_bumper ? 1.0 : 0.0);
+
+      telemetry.addData("shooter", "%s %.0f%%", shooterOn ? "ON" : "off", shooterPower * 100);
+      telemetry.addData("flywheel ticks/s", shooter.getVelocity());
+      telemetry.update();
+    }
+  }
+}
+`},
+{id:'jblank',name:'Java: blank LinearOpMode',timer:0,code:
+`import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
+import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
+import com.qualcomm.robotcore.hardware.DcMotor;
+
+@TeleOp(name = "My OpMode")
+public class MyOpMode extends LinearOpMode {
+  @Override
+  public void runOpMode() {
+    DcMotor intake = hardwareMap.get(DcMotor.class, "intake");
+
+    waitForStart();
+    while (opModeIsActive()) {
+      intake.setPower(gamepad1.a ? 1.0 : 0.0);
+      telemetry.addData("runtime", getRuntime());
+      telemetry.update();
+    }
+  }
+}
+`},
+{id:'auto',name:'Auto (Pedro): demo route, shoots 4 times + park',timer:30,code:
+`// BIOBUZZ Auto with a Pedro-style follower.
+// Start (9, 36) facing right, preload 4 POLLEN. Shoot into the red HIVE's up-facing cell from the
+// top face, loop around to the bottom face (the hive flips after every tip), repeat, then park.
+const startPose = new Pose(9, 36, 0);
+const CELL = FIELD.RED_CELL;                      // x, topY, bottomY, z (cell opening centre)
+
+// Pose at (x, y) that faces a target point
+function aimPose(x, y, tx, ty) { return new Pose(x, y, Math.atan2(ty - y, tx - x)); }
+
+// Flywheel power so the ball passes through the cell opening, from ground distance d (inches)
+function powerFor(from, tx, ty) {
+  const d = Math.hypot(tx - from.getX(), ty - from.getY()) - 7;   // muzzle is 7 in ahead of centre
+  const v2 = 772 * d * d / (1.732 * d - (CELL.z - 10));
+  return Math.min(1, Math.sqrt(v2) / FIELD.MAX_EXIT_SPEED);
+}
+
+const topPose    = aimPose(30, 125, CELL.x, CELL.topY);
+const bottomPose = aimPose(30, 19,  CELL.x, CELL.bottomY);
+const parkPose   = new Pose(9, 12, 0);
+
+let follower, intake, shooter, feeder;
+
+async function follow(chain, hold) {
+  follower.followPath(chain, hold === true);
+  while (opModeIsActive() && follower.isBusy()) {
+    follower.update();
+    await idle();
+  }
+}
+
+async function shootOne(power) {
+  shooter.setPower(power);
+  while (opModeIsActive() && shooter.getVelocity() < power * 2800 * 0.97) await idle();   // wait for spin-up
+  feeder.setPosition(1); await sleep(220);
+  feeder.setPosition(0); await sleep(150);
+}
+
+async function runOpMode() {
+  follower = Constants.createFollower(hardwareMap);
+  intake  = hardwareMap.get("intake");
+  shooter = hardwareMap.get("shooter");
+  feeder  = hardwareMap.get("feeder");
+  follower.setStartingPose(startPose);
+  feeder.setPosition(0);
+
+  const toTop = follower.pathBuilder()
+      .addPath(new BezierCurve(startPose, new Pose(24, 70), topPose))
+      .setLinearHeadingInterpolation(startPose.getHeading(), topPose.getHeading())
+      .build();
+  // Curve around the left side of the hive (the frame spans x 47..97, y 52..91)
+  const topToBottom = follower.pathBuilder()
+      .addPath(new BezierCurve(topPose, new Pose(14, 105), new Pose(14, 45), bottomPose))
+      .setLinearHeadingInterpolation(topPose.getHeading(), bottomPose.getHeading())
+      .build();
+  const bottomToTop = follower.pathBuilder()
+      .addPath(new BezierCurve(bottomPose, new Pose(14, 45), new Pose(14, 105), topPose))
+      .setLinearHeadingInterpolation(bottomPose.getHeading(), topPose.getHeading())
+      .build();
+  const toPark = follower.pathBuilder()
+      .addPath(new BezierLine(bottomPose, parkPose))
+      .setLinearHeadingInterpolation(bottomPose.getHeading(), parkPose.getHeading())
+      .build();
+
+  const pTop = powerFor(topPose, CELL.x, CELL.topY);
+  const pBot = powerFor(bottomPose, CELL.x, CELL.bottomY);
+  telemetry.addData("power top/bottom", pTop.toFixed(2) + " / " + pBot.toFixed(2));
+  telemetry.update();
+  await waitForStart();
+
+  shooter.setPower(pTop);                    // spin up while driving
+  await follow(toTop, true);
+  await shootOne(pTop);                      // tip 1
+  await follow(topToBottom, true);
+  await shootOne(pBot);                      // tip 2
+  await follow(bottomToTop, true);
+  await shootOne(pTop);                      // tip 3
+  await follow(topToBottom, true);
+  await shootOne(pBot);                      // tip 4
+  shooter.setPower(0);
+  await follow(toPark, true);                // PARK in the loading zone
+  telemetry.addLine("Auto done");
+  telemetry.update();
+}
+`},
+{id:'teleop',name:'TeleOp: manual mecanum',timer:120,code:
+`// TeleOp with hand-written mecanum math.
+// Keyboard: WASD drive, Q/E turn, Space = A (intake on/off), B = shooter on/off, F = right bumper (shoot one),
+// R = left bumper (spit out), Y = field-centric (forward = +x, toward the hive from the red wall), arrows = shooter power
+async function runOpMode() {
+  const leftFront  = hardwareMap.get("leftFront");
+  const rightFront = hardwareMap.get("rightFront");
+  const leftBack   = hardwareMap.get("leftBack");
+  const rightBack  = hardwareMap.get("rightBack");
+  const intake  = hardwareMap.get("intake");
+  const shooter = hardwareMap.get("shooter");
+  const feeder  = hardwareMap.get("feeder");
+  const imu     = hardwareMap.get("imu");
+  const sensor  = hardwareMap.get("intakeSensor");
+
+  let intakeOn = false, shooterOn = false, fieldCentric = false;
+  let shooterPower = 0.8, feedUntil = 0;
+  let aPrev = false, bPrev = false, yPrev = false, rbPrev = false, upPrev = false, downPrev = false;
+
+  feeder.setPosition(0);
+  telemetry.addLine("Press START");
+  telemetry.update();
+  await waitForStart();
+
+  while (opModeIsActive()) {
+    // ---- drive ----
+    let y = -gamepad1.left_stick_y;   // stick up is negative in FTC
+    let x =  gamepad1.left_stick_x;
+    const turn = gamepad1.right_stick_x;
+
+    if (gamepad1.y && !yPrev) fieldCentric = !fieldCentric;
+    yPrev = gamepad1.y;
+    if (fieldCentric) {
+      // driver stands at the red wall looking along +x: stick up = field +x, stick left = field +y
+      const h = imu.getYaw() * Math.PI / 180;
+      const fx = y, fy = -x;
+      y = fx * Math.cos(h) + fy * Math.sin(h);     // robot forward
+      x = fx * Math.sin(h) - fy * Math.cos(h);     // robot right
+    }
+    const d = Math.max(Math.abs(y) + Math.abs(x) + Math.abs(turn), 1);
+    leftFront.setPower((y + x + turn) / d);
+    rightFront.setPower((y - x - turn) / d);
+    leftBack.setPower((y - x + turn) / d);
+    rightBack.setPower((y + x - turn) / d);
+
+    // ---- intake ----
+    if (gamepad1.a && !aPrev) intakeOn = !intakeOn;
+    aPrev = gamepad1.a;
+    intake.setPower(gamepad1.left_bumper ? -1 : (intakeOn ? 1 : 0));
+
+    // ---- shooter (hive cell shots need about 0.8, flower shots about 0.55) ----
+    if (gamepad1.b && !bPrev) shooterOn = !shooterOn;
+    bPrev = gamepad1.b;
+    if (gamepad1.dpad_up && !upPrev) shooterPower = Math.min(1, shooterPower + 0.05);
+    if (gamepad1.dpad_down && !downPrev) shooterPower = Math.max(0.1, shooterPower - 0.05);
+    upPrev = gamepad1.dpad_up; downPrev = gamepad1.dpad_down;
+    shooter.setPower(shooterOn ? shooterPower : 0);
+
+    // ---- feeder: one quick flick per bumper press ----
+    if (gamepad1.right_bumper && !rbPrev) feedUntil = getRuntime() + 0.2;
+    rbPrev = gamepad1.right_bumper;
+    feeder.setPosition(getRuntime() < feedUntil ? 1 : 0);
+
+    telemetry.addData("mode", fieldCentric ? "field-centric" : "robot-centric");
+    telemetry.addData("shooter", (shooterOn ? "ON " : "off ") + shooterPower.toFixed(2));
+    telemetry.addData("flywheel", shooter.getVelocity());
+    telemetry.addData("held", sensor.getCount() + "/4 (" + sensor.getColor() + ")");
+    telemetry.update();
+    await idle();
+  }
+}
+`},
+{id:'pedrotele',name:'TeleOp (Pedro): drive + auto-drive',timer:120,code:
+`// TeleOp driven through the Pedro follower. Hold/press X to auto-drive to the top shooting pose,
+// Y for the bottom one; moving the left stick cancels the auto-drive.
+// A = intake on/off, B = shooter on/off, F (right bumper) = shoot one, R (left bumper) = spit out,
+// left dpad = robot/field-centric, up/down dpad = shooter power.
+const CELL = FIELD.RED_CELL;
+function aimPose(x, y, tx, ty) { return new Pose(x, y, Math.atan2(ty - y, tx - x)); }
+const topPose    = aimPose(30, 125, CELL.x, CELL.topY);
+const bottomPose = aimPose(30, 19,  CELL.x, CELL.bottomY);
+
+async function runOpMode() {
+  const follower = Constants.createFollower(hardwareMap);
+  const intake  = hardwareMap.get("intake");
+  const shooter = hardwareMap.get("shooter");
+  const feeder  = hardwareMap.get("feeder");
+  const sensor  = hardwareMap.get("intakeSensor");
+
+  follower.setStartingPose(new Pose(9, 36, 0));
+  let intakeOn = false, shooterOn = false, robotCentric = true, autoDriving = false;
+  let shooterPower = 0.8, feedUntil = 0;
+  let aP = false, bP = false, xP = false, yP = false, rbP = false, upP = false, dnP = false, lfP = false;
+
+  feeder.setPosition(0);
+  telemetry.addLine("Press START");
+  telemetry.update();
+  await waitForStart();
+  follower.startTeleopDrive();
+
+  function goTo(target) {
+    const here = follower.getPose();
+    const chain = follower.pathBuilder()
+        .addPath(new BezierLine(here, target))
+        .setLinearHeadingInterpolation(here.getHeading(), target.getHeading())
+        .build();
+    follower.followPath(chain, true);          // hold the end point when done
+    autoDriving = true;
+  }
+
+  while (opModeIsActive()) {
+    follower.update();                          // Pedro needs this every loop
+
+    const sticks = Math.abs(gamepad1.left_stick_x) > 0.25 || Math.abs(gamepad1.left_stick_y) > 0.25 || Math.abs(gamepad1.right_stick_x) > 0.25;
+    if (gamepad1.x && !xP) goTo(topPose);
+    if (gamepad1.y && !yP) goTo(bottomPose);
+    xP = gamepad1.x; yP = gamepad1.y;
+    if (autoDriving && sticks) {                // driver takes over again
+      follower.breakFollowing();
+      follower.startTeleopDrive();
+      autoDriving = false;
+    }
+    if (gamepad1.dpad_left && !lfP) robotCentric = !robotCentric;
+    lfP = gamepad1.dpad_left;
+    if (!autoDriving) {
+      // Pedro convention: forward, strafe LEFT, turn COUNTER-clockwise
+      follower.setTeleOpDrive(-gamepad1.left_stick_y, -gamepad1.left_stick_x, -gamepad1.right_stick_x, robotCentric);
+    }
+
+    if (gamepad1.a && !aP) intakeOn = !intakeOn;
+    aP = gamepad1.a;
+    intake.setPower(gamepad1.left_bumper ? -1 : (intakeOn ? 1 : 0));
+
+    if (gamepad1.b && !bP) shooterOn = !shooterOn;
+    bP = gamepad1.b;
+    if (gamepad1.dpad_up && !upP) shooterPower = Math.min(1, shooterPower + 0.05);
+    if (gamepad1.dpad_down && !dnP) shooterPower = Math.max(0.1, shooterPower - 0.05);
+    upP = gamepad1.dpad_up; dnP = gamepad1.dpad_down;
+    shooter.setPower(shooterOn ? shooterPower : 0);
+
+    if (gamepad1.right_bumper && !rbP) feedUntil = getRuntime() + 0.2;
+    rbP = gamepad1.right_bumper;
+    feeder.setPosition(getRuntime() < feedUntil ? 1 : 0);
+
+    const p = follower.getPose();
+    telemetry.addData("pose", p.getX().toFixed(1) + ", " + p.getY().toFixed(1) + ", " + Math.toDegrees(p.getHeading()).toFixed(0) + "deg");
+    telemetry.addData("drive", autoDriving ? "AUTO-DRIVE" : (robotCentric ? "robot-centric" : "field-centric"));
+    telemetry.addData("shooter", (shooterOn ? "ON " : "off ") + shooterPower.toFixed(2) + "  fw " + Math.round(shooter.getVelocity()));
+    telemetry.addData("held", sensor.getCount() + "/4");
+    telemetry.update();
+    await idle();
+  }
+}
+`},
+{id:'curve',name:'Test (Pedro): curves and holdPoint',timer:0,code:
+`// Follower test: a Bezier loop around the hive, then hold a point.
+// Watch the cyan path and the controller on the field. Try changing setMaxPower and the heading modes.
+async function runOpMode() {
+  const follower = Constants.createFollower(hardwareMap);
+  const start = new Pose(9, 36, 0);
+  follower.setStartingPose(start);
+  follower.setMaxPower(0.8);
+
+  const loop = follower.pathBuilder()
+      .addPath(new BezierCurve(start, new Pose(30, 130), new Pose(114, 130), new Pose(135, 36)))
+      .setTangentHeadingInterpolation()          // face the direction of travel
+      .addPath(new BezierLine(new Pose(135, 36), new Pose(72, 20)))
+      .setLinearHeadingInterpolation(Math.toRadians(-90), Math.toRadians(180))
+      .build();
+
+  await waitForStart();
+  follower.followPath(loop, true);
+  while (opModeIsActive() && follower.isBusy()) {
+    follower.update();
+    const p = follower.getPose();
+    telemetry.addData("x", p.getX()); telemetry.addData("y", p.getY());
+    telemetry.addData("heading", Math.toDegrees(p.getHeading()));
+    telemetry.update();
+    await idle();
+  }
+  // keep correcting at the end point until STOP
+  while (opModeIsActive()) { follower.update(); await idle(); }
+}
+`},
+{id:'blank',name:'Blank OpMode',timer:0,code:
+`async function runOpMode() {
+  const leftFront = hardwareMap.get("leftFront");
+  // ...get the rest of your hardware here
+
+  telemetry.addLine("Ready");
+  telemetry.update();
+  await waitForStart();
+
+  while (opModeIsActive()) {
+    // your code here
+    await idle();
+  }
+}
+`}
+];
+
+/* ---------- devices ---------- */
+class Motor{
+  constructor(n){this.name=n;this.p=0;this.dir=1;this.base=1;this.vel=0;this.pos=0;this.mode='RUN_WITHOUT_ENCODER';this.target=0;this.tol=10;this.zp='BRAKE';}
+  setPower(p){this.p=clamp(+p||0,-1,1);}
+  getPower(){return this.p;}
+  setDirection(d){this.dir=(d==='REVERSE'||d===-1)?-1:1;}
+  getDirection(){return this.dir<0?'REVERSE':'FORWARD';}
+  setVelocity(v){this.p=clamp((+v||0)/2800,-1,1);}
+  getVelocity(){return this.vel;}
+  setMode(m){this.mode=String(m);if(this.mode==='STOP_AND_RESET_ENCODER'){this.pos=0;this.target=0;this.p=0;}}
+  getMode(){return this.mode;}
+  setZeroPowerBehavior(z){this.zp=z;} getZeroPowerBehavior(){return this.zp;}
+  setTargetPosition(t){this.target=Math.round(+t||0);} getTargetPosition(){return this.target;}
+  setTargetPositionTolerance(t){this.tol=+t||10;}
+  getCurrentPosition(){return Math.round(this.pos);}
+  isBusy(){return this.mode==='RUN_TO_POSITION'&&Math.abs(this.target-this.pos)>this.tol;}
+  getCurrent(){return 0;} isOverCurrent(){return false;} setPowerFloat(){this.p=0;}
+  setVelocityPIDFCoefficients(){} setPositionPIDFCoefficients(){} setPIDFCoefficients(){}
+  cmd(){if(this.mode==='RUN_TO_POSITION')return this.isBusy()?Math.sign(this.target-this.pos)*Math.abs(this.p):0;return this.p;}
+  eff(){return this.cmd()*(this.ignoreDir?1:this.dir)*this.base;}
+  setEff(v){this.p=clamp(v,-1,1)*(this.ignoreDir?1:this.dir)*this.base;}
+  enc(dt){
+    const c=this.cmd();let np=this.pos+c*2800*dt;
+    if(this.mode==='RUN_TO_POSITION'&&c!==0&&(this.target-this.pos)*(this.target-np)<=0)np=this.target;
+    this.pos=np;this.vel=c*2800;
+  }
+}
+class Servo{
+  constructor(n){this.name=n;this.t=0;this.pos=0;}
+  setPosition(p){this.t=clamp(+p||0,0,1);}
+  getPosition(){return this.t;}
+  setDirection(){} scaleRange(){} setPower(p){this.t=clamp(((+p||0)+1)/2,0,1);}
+}
+const DcMotor=Object.freeze({Direction:{FORWARD:'FORWARD',REVERSE:'REVERSE'},RunMode:{RUN_WITHOUT_ENCODER:'RUN_WITHOUT_ENCODER',RUN_USING_ENCODER:'RUN_USING_ENCODER',RUN_TO_POSITION:'RUN_TO_POSITION',STOP_AND_RESET_ENCODER:'STOP_AND_RESET_ENCODER'},ZeroPowerBehavior:{BRAKE:'BRAKE',FLOAT:'FLOAT'}});
+const DcMotorSimple=DcMotor;
+function mecanum(f,rt,cw){            // forward, strafe right, clockwise (bypasses motor reversal)
+  const d=Math.max(1,Math.abs(f)+Math.abs(rt)+Math.abs(cw));
+  dev.leftFront.setEff((f+rt+cw)/d);dev.rightFront.setEff((f-rt-cw)/d);
+  dev.leftBack.setEff((f-rt+cw)/d);dev.rightBack.setEff((f+rt-cw)/d);
+}
+
+/* ---------- world ---------- */
+let W,dev,simT=0,teleText='',warned={};
+const mkBall=(c,x,y)=>({x,y,z:RAD[c],vx:0,vy:0,vz:0,c,r:RAD[c]});
+function resetWorld(){
+  simT=0;warned={};
+  W={al:0,extra:[],x:-63,y:-36,th:0,vf:0,vr:0,w:0,fly:0,flyAng:0,armed:true,ejectCd:0,
+     held:['P','P','P','P'],balls:[],trail:[],trailT:0,shots:0,rollerPh:0,yawOff:0,pathViz:[],
+     hives:[{xc:HV.xc[0],s:1,tips:0,cells:{t:['n','n','n'],b:[]}},{xc:HV.xc[1],s:-1,tips:0,cells:{t:[],b:['n','n','n']}}],
+     flowers:[],nectarLeft:5,nectarAll:false};
+  for(const q of FL.pos)W.flowers.push({x:q[0],y:q[1],items:['P','P','P','P']});
+  for(let i=0;i<4;i++){W.balls.push(mkBall('P',-70.6+3.2*i,-70.6));W.balls.push(mkBall('P',70.6-3.2*i,70.6));}
+  if($('optExtra').checked){
+    for(let i=0;i<6;i++){W.balls.push(mkBall('P',-48+i*5,-22));W.balls.push(mkBall('P',-48+i*5,-40));}
+  }
+  dev={
+    leftFront:new Motor('leftFront'),rightFront:new Motor('rightFront'),
+    leftBack:new Motor('leftBack'),rightBack:new Motor('rightBack'),
+    intake:new Motor('intake'),shooter:new Motor('shooter'),transfer:new Motor('transfer'),feeder:new Servo('feeder'),
+    imu:{getYaw:()=>normDeg(W.th*180/Math.PI-W.yawOff),getHeading:()=>normDeg(W.th*180/Math.PI-W.yawOff),resetYaw:()=>{W.yawOff=W.th*180/Math.PI;}},
+    odo:{getX:()=>W.x+72,getY:()=>W.y+72,getHeading:()=>normDeg(W.th*180/Math.PI)},
+    intakeSensor:{getCount:()=>W.held.length,getColor:()=>W.held.length?(W.held[0]==='P'?'yellow':'red'):'none'}
+  };
+  teleText='';
+}
+const telemetry={
+  _p:[],
+  addData(k,v){this._p.push(k+': '+(typeof v==='number'?(Number.isInteger(v)?v:v.toFixed(2)):v));return this;},
+  addLine(s){this._p.push(String(s===undefined?'':s));return this;},
+  update(){teleText=this._p.join('\n');this._p=[];},
+  clear(){this._p=[];teleText='';},
+  setMsTransmissionInterval(){}
+};
+
+/* ---------- rules helpers ---------- */
+function limit(){return +$('timerMode').value;}
+function elapsed(){return run&&run.started?simT-run.t0:0;}
+function flowerOpen(){const l=limit();if(l===30)return false;if(l===120)return run&&run.started&&elapsed()>=60;return true;}
+function touchingWall(){const e=RH*(Math.abs(Math.cos(W.th))+Math.abs(Math.sin(W.th)))+0.6;return Math.abs(W.x)>HALF-e||Math.abs(W.y)>HALF-e;}
+function inLoadingZone(){const e=RH*(Math.abs(Math.cos(W.th))+Math.abs(Math.sin(W.th))),z=LZ[W.al||0];return W.x+e>z.x0&&W.x-e<z.x1&&W.y+e>z.y0&&W.y-e<z.y1;}
+function spawnNectar(n){
+  for(let i=0;i<n&&W.nectarLeft>0;i++){W.nectarLeft--;const b=mkBall('N',-66.5+gauss()*1.6,-60.5+gauss()*3);W.balls.push(b);}
+}
+function scoreNow(){
+  const l=limit(),h=W.hives[W.al||0];
+  const leave=(l===30&&W.left)?3:0;
+  const park=inLoadingZone()&&run&&run.started?5:0;
+  const tips=h.tips*20,cell=[...h.cells.t,...h.cells.b].filter(c=>c!=='n').length*2;
+  let flower=0,bonus=0,owned=0;
+  for(const f of W.flowers){
+    const nec=f.items.filter(c=>c==='N');
+    if(nec.length){owned++;flower+=2*f.items.length;bonus+=5;}
+  }
+  let garden=0;
+  const g=GD[W.al||0];
+  for(const b of W.balls)if(b.z<b.r+0.6&&Math.hypot(b.vx,b.vy)<2&&b.x>g.x0-1&&b.x<g.x1+b.r&&b.y>g.y0-b.r&&b.y<=g.y1+0.1)garden++;
+  return {leave,park,tips,cell,flower,bonus,owned,garden,total:leave+park+tips+cell+flower+bonus+garden};
+}
+
+/* ---------- physics ---------- */
+const approach=(v,t,a)=>v<t?Math.min(v+a,t):Math.max(v-a,t);
+let hiveCol=false,inA=0;
+function physicsRobot(dt){
+  for(const m of [dev.leftFront,dev.rightFront,dev.leftBack,dev.rightBack,dev.intake,dev.shooter,dev.transfer,...W.extra])m.enc(dt);
+  const fl=dev.leftFront.eff(),fr=dev.rightFront.eff(),bl=dev.leftBack.eff(),br=dev.rightBack.eff();
+  dev.leftFront.vel=fl*2800;dev.rightFront.vel=fr*2800;dev.leftBack.vel=bl*2800;dev.rightBack.vel=br*2800;
+  const fwd=(fl+fr+bl+br)/4, strR=(fl-fr-bl+br)/4, turnCW=(fl-fr+bl-br)/4;
+  W.vf=approach(W.vf,clamp(fwd,-1,1)*MAXV,ACC*dt);
+  W.vr=approach(W.vr,clamp(strR,-1,1)*MAXV*0.85,ACC*dt);
+  W.w=approach(W.w,-clamp(turnCW,-1,1)*MAXW,ACCW*dt);
+  W.th+=W.w*dt;
+  let c=Math.cos(W.th),s=Math.sin(W.th);
+  let vx=W.vf*c+W.vr*s, vy=W.vf*s-W.vr*c;
+  W.x+=vx*dt; W.y+=vy*dt;
+  const ext=RH*(Math.abs(c)+Math.abs(s));
+  let hit=false;
+  if(W.x>HALF-ext){W.x=HALF-ext;if(vx>0)vx=0;hit=true;}
+  if(W.x<-HALF+ext){W.x=-HALF+ext;if(vx<0)vx=0;hit=true;}
+  if(W.y>HALF-ext){W.y=HALF-ext;if(vy>0)vy=0;hit=true;}
+  if(W.y<-HALF+ext){W.y=-HALF+ext;if(vy<0)vy=0;hit=true;}
+  { // hive frame (robot approximated as a 11.5 in circle)
+    const bx=HV.halfW+11.5,by=HV.halfD+11.5;
+    if(hiveCol&&Math.abs(W.x)<bx&&Math.abs(W.y)<by){
+      const ox=bx-Math.abs(W.x),oy=by-Math.abs(W.y);
+      if(ox<oy){const sg=Math.sign(W.x)||1;W.x=sg*bx;if(vx*sg<0)vx=0;}
+      else{const sg=Math.sign(W.y)||1;W.y=sg*by;if(vy*sg<0)vy=0;}
+      hit=true;
+    }
+  }
+  if(hit){W.vf=vx*c+vy*s;W.vr=vx*s-vy*c;}
+  // intake
+  const ip=dev.intake.eff();
+  W.rollerPh+=ip*dt*30;
+  dev.intake.vel=ip*2800;
+  W.ejectCd-=dt;
+  if(ip<-0.1&&W.held.length&&W.ejectCd<=0){
+    const col=W.held.shift();W.ejectCd=0.3;c=Math.cos(W.th);s=Math.sin(W.th);
+    const ca=Math.cos(W.th+inA),sa=Math.sin(W.th+inA);
+    const b=mkBall(col,W.x+ca*12,W.y+sa*12);b.vx=ca*50+vx;b.vy=sa*50+vy;W.balls.push(b);
+  }
+  W.pickCd=(W.pickCd||0)-dt;
+  if(ip>0.1&&W.held.length<4&&W.pickCd<=0){          // pollen drops out of the bottom of a FLOWER into the intake
+    for(const f of W.flowers){
+      const dx=f.x-W.x,dy=f.y-W.y,ix=dx*Math.cos(W.th+inA)+dy*Math.sin(W.th+inA),iy=-dx*Math.sin(W.th+inA)+dy*Math.cos(W.th+inA);
+      const k=f.items.indexOf('P');
+      if(k>=0&&ix>3&&ix<17&&Math.abs(iy)<9){f.items.splice(k,1);W.held.push('P');W.pickCd=0.12;break;}
+    }
+  }
+  // flywheel
+  const tgt=clamp(dev.shooter.eff(),0,1);
+  W.fly+=(tgt-W.fly)*(1-Math.exp(-dt/(tgt>W.fly?0.45:1.4)));
+  W.flyAng+=W.fly*60*dt;
+  dev.shooter.vel=W.fly*2800;
+  // feeder
+  const f=dev.feeder;
+  f.pos=approach(f.pos,f.t,6*dt);
+  if(f.pos<0.3)W.armed=true;
+  if(f.pos>0.7&&W.armed){W.armed=false;launch(vx,vy);W.feedCd=0.25;}
+  else if(f.pos>0.7&&dev.transfer.eff()>0.5){        // loader up + transfer running: continuous feed, 4 per second
+    W.feedCd=(W.feedCd||0)-dt;
+    if(W.feedCd<=0&&W.fly>0.3){launch(vx,vy);W.feedCd=0.25;}
+  }
+  W.trailT+=dt;
+  if(W.trailT>0.05){W.trailT=0;W.trail.push([W.x,W.y]);if(W.trail.length>800)W.trail.shift();}
+  // nectar all enters when 60 s remain (TeleOp)
+  if(limit()===120&&flowerOpen()&&!W.nectarAll){W.nectarAll=true;spawnNectar(99);}
+}
+function launch(rvx,rvy){
+  if(!W.held.length)return;
+  const col=W.held.shift();
+  const a=W.th+gauss()*0.012;
+  const v=Math.max(25,P.vmax*W.fly*(1+gauss()*0.005));
+  const vh=v*Math.cos(P.angle),vz=v*Math.sin(P.angle);
+  const b=mkBall(col,W.x+Math.cos(W.th)*7,W.y+Math.sin(W.th)*7);
+  b.z=P.exitZ;b.vx=Math.cos(a)*vh+rvx;b.vy=Math.sin(a)*vh+rvy;b.vz=vz;
+  W.balls.push(b);
+  W.fly=Math.max(0,W.fly-0.05);
+  W.shots++;
+}
+function robotBall(b){
+  if(b.z>7)return 0;
+  const c=Math.cos(W.th),s=Math.sin(W.th);
+  const dx=b.x-W.x,dy=b.y-W.y;
+  const lx=dx*c+dy*s, ly=-dx*s+dy*c;
+  const ix=lx*Math.cos(inA)+ly*Math.sin(inA),iy=-lx*Math.sin(inA)+ly*Math.cos(inA);
+  if(dev.intake.eff()>0.1&&W.held.length<4&&ix>4&&ix<14&&Math.abs(iy)<10.5){W.held.push(b.c);return 1;}
+  const H=RH,R=b.r;
+  const cx=clamp(lx,-H,H),cy=clamp(ly,-H,H);
+  const ex=lx-cx,ey=ly-cy,d=Math.hypot(ex,ey);
+  if(d<R){
+    let nx,ny,px,py;
+    if(d<1e-6){
+      const ox=H-Math.abs(lx),oy=H-Math.abs(ly);
+      if(ox<oy){nx=Math.sign(lx)||1;ny=0;px=nx*(H+R);py=ly;}else{nx=0;ny=Math.sign(ly)||1;px=lx;py=ny*(H+R);}
+    }else{nx=ex/d;ny=ey/d;px=cx+nx*R;py=cy+ny*R;}
+    b.x=W.x+px*c-py*s;b.y=W.y+px*s+py*c;
+    const wx=nx*c-ny*s,wy=nx*s+ny*c;
+    const rvx=W.vf*c+W.vr*s,rvy=W.vf*s-W.vr*c;
+    b.vx=rvx+wx*6;b.vy=rvy+wy*6;
+  }
+  return 0;
+}
+const CELL_WEIGHT=8, WT={P:1,N:1.5,n:1.5};     // a HIVE tips once its up-facing CELL holds 8 pollen's worth; nectar is heavier (lowercase n = the 3 preloaded)
+const cellW=a=>a.reduce((t,c)=>t+(WT[c]||1),0);
+function enterCell(h,b,idx){
+  const key=h.s>0?'t':'b',cell=h.cells[key];
+  cell.push(b.c);
+  if(cellW(cell)>=CELL_WEIGHT){
+    h.tips++;
+    const side=h.s;
+    cell.forEach(c=>{                                   // the tipped CELL empties onto the field
+      const nb=mkBall(c==='n'?'N':c,h.xc+(Math.random()-.5)*14,side*(HV.halfD+3));
+      nb.z=26+Math.random()*8;nb.vx=(Math.random()-.5)*30;nb.vy=side*(20+Math.random()*25);W.balls.push(nb);
+    });
+    h.cells[key]=[];
+    h.s=-h.s;                                 // the hive flips: the other face is now up
+    if(idx===W.al){
+      if(W.nectarLeft>0)spawnNectar(1);        // one staged nectar enters per tip
+      print('HIVE TIP! (+20) tips: '+h.tips);
+    }else print('Other hive tipped.');
+  }else if(idx===W.al)print('Cell '+cellW(cell).toFixed(1)+' / '+CELL_WEIGHT);
+}
+function stepBall(b,dt){
+  const R=b.r;
+  if(b.z>R+0.01||b.vz>0){
+    const px=b.x,py=b.y,pz=b.z;
+    b.vz-=P.g*dt;b.z+=b.vz*dt;b.x+=b.vx*dt;b.y+=b.vy*dt;
+    // hive cell openings
+    for(let i=0;i<2;i++){
+      const h=W.hives[i],fy=h.s*HV.halfD;
+      const pd=(py-fy)*h.s,nd=(b.y-fy)*h.s;
+      if(pd>0&&nd<=0){
+        const f=pd/(pd-nd),cx=px+(b.x-px)*f,cz=pz+(b.z-pz)*f;
+        if(Math.abs(cx-h.xc)<HV.cellHalf-R&&cz-R>HV.zLo&&cz+R<HV.zHi){enterCell(h,b,i);return 1;}
+      }
+    }
+    // flower openings (descending through the opening)
+    if(pz>FL.z&&b.z<=FL.z&&b.vz<0){
+      for(const fw of W.flowers){
+        if(Math.hypot(b.x-fw.x,b.y-fw.y)<FL.r){
+          if(flowerOpen()){fw.items.push(b.c);print('Flower +1 ('+(b.c==='N'?'nectar':'pollen')+')');return 1;}
+          else if(!warned.f){warned.f=1;print('Flower scoring opens with 60 s left in TeleOp.');}
+        }
+      }
+    }
+    if(b.z<=R){b.z=R;if(b.vz<-40){b.vz=-b.vz*0.38;b.vx*=0.75;b.vy*=0.75;}else b.vz=0;}
+  }else{
+    const sp=Math.hypot(b.vx,b.vy);
+    if(sp>0){const ns=Math.max(0,sp-45*dt);b.vx*=ns/sp;b.vy*=ns/sp;}
+    b.x+=b.vx*dt;b.y+=b.vy*dt;
+  }
+  if(b.x>HALF-R){b.x=HALF-R;b.vx=-Math.abs(b.vx)*0.5;}
+  if(b.x<-HALF+R){b.x=-HALF+R;b.vx=Math.abs(b.vx)*0.5;}
+  if(b.y>HALF-R){b.y=HALF-R;b.vy=-Math.abs(b.vy)*0.5;}
+  if(b.y<-HALF+R){b.y=-HALF+R;b.vy=Math.abs(b.vy)*0.5;}
+  if(b.z<60){      // hive frame (a ball lined up with an up-facing cell opening passes through to the plane check)
+    const bx=HV.halfW+R,by=HV.halfD+R;
+    let open=false;
+    for(const h of W.hives){
+      if(b.y*h.s>0&&Math.abs(b.x-h.xc)<HV.cellHalf-R&&b.z-R>HV.zLo&&b.z+R<HV.zHi)open=true;
+    }
+    if(!open&&Math.abs(b.x)<bx&&Math.abs(b.y)<by){
+            const ox=bx-Math.abs(b.x),oy=by-Math.abs(b.y);
+      if(ox<oy){const sg=Math.sign(b.x)||1;b.x=sg*bx;b.vx=sg*Math.abs(b.vx)*0.35;}
+      else{const sg=Math.sign(b.y)||1;b.y=sg*by;b.vy=sg*Math.abs(b.vy)*0.35;}
+    }
+  }
+  if(b.z<7&&robotBall(b))return 1;
+  return 0;
+}
+function physicsBalls(dt){
+  const bs=W.balls;
+  for(let i=bs.length-1;i>=0;i--){if(stepBall(bs[i],dt))bs.splice(i,1);}
+  for(let i=0;i<bs.length;i++){
+    const a=bs[i];if(a.z>7)continue;
+    for(let j=i+1;j<bs.length;j++){
+      const b=bs[j];if(b.z>7)continue;
+      const dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy),m=a.r+b.r;
+      if(d<m&&d>1e-6){
+        const nx=dx/d,ny=dy/d,o=(m-d)/2;
+        a.x-=nx*o;a.y-=ny*o;b.x+=nx*o;b.y+=ny*o;
+        const rel=(a.vx-b.vx)*nx+(a.vy-b.vy)*ny;
+        if(rel>0){const j2=rel*0.8;a.vx-=j2*nx;a.vy-=j2*ny;b.vx+=j2*nx;b.vy+=j2*ny;}
+      }
+    }
+  }
+}
+
+/* ---------- Pedro-style paths and follower (Pedro coordinates: origin bottom-left, inches, radians) ---------- */
+class Pose{
+  constructor(x,y,h){this.x=+x||0;this.y=+y||0;this.heading=+h||0;}
+  getX(){return this.x;}getY(){return this.y;}getHeading(){return this.heading;}
+  setX(v){this.x=v;return this;}setY(v){this.y=v;return this;}setHeading(v){this.heading=v;return this;}
+  copy(){return new Pose(this.x,this.y,this.heading);}
+  distanceFrom(p){return Math.hypot(p.x-this.x,p.y-this.y);}
+  toString(){return '('+this.x.toFixed(1)+', '+this.y.toFixed(1)+', '+(this.heading*180/Math.PI).toFixed(0)+'deg)';}
+}
+class BezierLine{constructor(a,b){this.pts=[a,b];}}
+class BezierCurve{constructor(...p){this.pts=(p.length===1&&Array.isArray(p[0]))?p[0]:p;}}
+function bezier(pts,t){
+  let a=pts.map(p=>[p.x,p.y]);
+  while(a.length>1){const n=[];for(let i=0;i<a.length-1;i++)n.push([a[i][0]+(a[i+1][0]-a[i][0])*t,a[i][1]+(a[i+1][1]-a[i][1])*t]);a=n;}
+  return {x:a[0][0],y:a[0][1]};
+}
+class Path{
+  constructor(curve){
+    this.curve=curve;this.hMode='tangent';this.h0=0;this.h1=0;this.hEnd=1;this.reversed=false;
+    const N=120,pts=[],cum=[0];
+    for(let i=0;i<=N;i++)pts.push(bezier(curve.pts,i/N));
+    for(let i=1;i<=N;i++)cum.push(cum[i-1]+Math.hypot(pts[i].x-pts[i-1].x,pts[i].y-pts[i-1].y));
+    const tan=pts.map((p,i)=>{const a=pts[Math.max(0,i-1)],b=pts[Math.min(N,i+1)],dx=b.x-a.x,dy=b.y-a.y,m=Math.hypot(dx,dy)||1;return {x:dx/m,y:dy/m};});
+    this.tbl={pts,cum,tan,len:cum[N]||1e-6,N};
+    const last=curve.pts[curve.pts.length-1];this.endH=last&&last.heading||0;this.h1=this.endH;
+  }
+  setLinearHeadingInterpolation(s,e,endT){this.hMode='linear';this.h0=s;this.h1=e;this.hEnd=endT>0?endT:1;return this;}
+  setConstantHeadingInterpolation(h){this.hMode='const';this.h0=h;this.h1=h;return this;}
+  setTangentHeadingInterpolation(){this.hMode='tangent';return this;}
+  setReversed(){this.reversed=true;return this;}
+  getEndPose(){const T=this.tbl,p=T.pts[T.N];return new Pose(p.x,p.y,this.headingAt(1,T.tan[T.N]));}
+  headingAt(frac,tn){
+    if(this.hMode==='const')return this.h0;
+    if(this.hMode==='linear'){const t=Math.min(1,frac/this.hEnd);return this.h0+normRad(this.h1-this.h0)*t;}
+    return Math.atan2(tn.y,tn.x)+(this.reversed?Math.PI:0);
+  }
+}
+class PathChain{constructor(paths){this.paths=paths;}}
+class PathBuilder{
+  constructor(){this.paths=[];}
+  addPath(c){this.paths.push(c instanceof Path?c:new Path(c));return this;}
+  _l(){return this.paths[this.paths.length-1];}
+  setLinearHeadingInterpolation(s,e,t){this._l().setLinearHeadingInterpolation(s,e,t);return this;}
+  setConstantHeadingInterpolation(h){this._l().setConstantHeadingInterpolation(h);return this;}
+  setTangentHeadingInterpolation(){this._l().setTangentHeadingInterpolation();return this;}
+  setReversed(){this._l().setReversed();return this;}
+  setBrakingStrength(){return this;} setTimeoutConstraint(){return this;} setVelocityConstraint(){return this;}
+  build(){return new PathChain(this.paths.slice());}
+}
+class Timer{
+  constructor(){this.t0=simT;}
+  resetTimer(){this.t0=simT;}
+  getElapsedTime(){return (simT-this.t0)*1000;}
+  getElapsedTimeSeconds(){return simT-this.t0;}
+}
+class Follower{
+  constructor(){this.mode='idle';this.maxPower=1;this.chain=null;this.idx=0;this.si=0;this.first=true;this.hold=null;this.hold_end=false;this.tele=null;this.endT=0;}
+  setStartingPose(p){W.x=p.x-72;W.y=p.y-72;W.th=p.heading;W.vf=W.vr=W.w=0;W.trail=[];W.yawOff=0;}
+  getPose(){return new Pose(W.x+72,W.y+72,normRad(W.th));}
+  setPose(p){this.setStartingPose(p);}
+  pathBuilder(){return new PathBuilder();}
+  setMaxPower(p){this.maxPower=clamp(+p||1,0.05,1);}
+  isBusy(){return this.mode==='path';}
+  followPath(pc,a,b){
+    let hold=false,mp=this.maxPower;
+    if(typeof a==='boolean')hold=a;else if(typeof a==='number'){mp=clamp(a,0.05,1);hold=b===true;}
+    if(pc instanceof Path)pc=new PathChain([pc]);
+    this.chain=pc;this.idx=0;this.si=0;this.first=true;this.hold_end=hold;this.curMax=mp;this.mode='path';this.endT=0;
+    W.pathViz=pc.paths.map(p=>({pts:p.tbl.pts,ctl:p.curve.pts}));
+  }
+  holdPoint(p){this.mode='hold';this.hold=p.copy?p.copy():p;}
+  breakFollowing(){this.mode='idle';this.tele=null;mecanum(0,0,0);}
+  startTeleopDrive(){this.mode='tele';this.tele={f:0,s:0,h:0,rc:true};}
+  setTeleOpDrive(f,s,h,rc){this.tele={f:+f||0,s:+s||0,h:+h||0,rc:rc!==false};if(this.mode!=='tele')this.mode='tele';}
+  getVelocity(){return {getMagnitude:()=>Math.hypot(W.vf,W.vr)};}
+  update(){
+    const px=W.x+72,py=W.y+72,th=W.th,c=Math.cos(th),s=Math.sin(th);
+    const ext=RH*(Math.abs(c)+Math.abs(s)),rc=q=>({x:clamp(q.x,ext,144-ext),y:clamp(q.y,ext,144-ext),heading:q.heading});   // closest spot the robot can actually reach
+    if(this.mode==='tele'){
+      const t=this.tele;if(!t)return;
+      if(t.rc)mecanum(t.f*this.maxPower,-t.s*this.maxPower,-t.h*this.maxPower);
+      else{const f=t.f*c+t.s*s,r=t.f*s-t.s*c;mecanum(f*this.maxPower,r*this.maxPower,-t.h*this.maxPower);}
+      return;
+    }
+    if(this.mode==='hold'){
+      const p=rc(this.hold),dx=p.x-px,dy=p.y-py,d=Math.hypot(dx,dy);
+      const sp=d<0.3?0:Math.min(this.maxPower,Math.max(0.08,d*0.07));
+      const ux=d>1e-6?dx/d:0,uy=d>1e-6?dy/d:0;
+      const e=normRad(p.heading-th);
+      mecanum((ux*c+uy*s)*sp,(ux*s-uy*c)*sp,-clamp(2.2*e,-0.6,0.6));
+      return;
+    }
+    if(this.mode!=='path')return;
+    const path=this.chain.paths[this.idx],T=path.tbl,N=T.N;
+    const lo=this.first?0:Math.max(0,this.si-3),hi=this.first?N:Math.min(N,this.si+30);
+    let best=this.si,bd=1e18;
+    for(let i=lo;i<=hi;i++){const q=rc(T.pts[i]),d2=(q.x-px)**2+(q.y-py)**2;if(d2<bd+1e-6){bd=Math.min(bd,d2);best=i;}}
+    this.first=false;this.si=best;
+    const cp=T.pts[best],remain=T.len-T.cum[best];
+    const la=Math.min(N,best+Math.ceil(5/(T.len/N)));
+    const tg=rc(T.pts[la]);
+    let dx=tg.x-px,dy=tg.y-py;const dl=Math.hypot(dx,dy);
+    const ux=dl>1e-6?dx/dl:0,uy=dl>1e-6?dy/dl:0;
+    const maxP=Math.min(this.maxPower,this.curMax||1);
+    const toEnd=remain+Math.sqrt(bd);
+    let sp=clamp(Math.sqrt(260*toEnd)/MAXV*0.95,0.1,maxP);
+    const endP=rc(T.pts[N]),dEnd=Math.hypot(endP.x-px,endP.y-py);
+    if(best>=N-1&&dEnd<0.6)sp=0;
+    const hd=path.headingAt(best/N,T.tan[best]);
+    const e=normRad(hd-th);
+    mecanum((ux*c+uy*s)*sp,(ux*s-uy*c)*sp,-clamp(2.4*e,-0.6,0.6));
+    const speed=Math.hypot(W.vf,W.vr);
+    if(best>=N-1){this.endT+=DT;}else this.endT=0;
+    if(speed<3&&sp>0.15)this.stall=(this.stall||0)+DT;else this.stall=0;       // blocked (wall or hive): give up like Pedro's path timeout
+    if(best>=N-1&&((dEnd<1.5&&speed<6)||(this.endT>1.2&&dEnd<5))||this.stall>1.0){
+      this.stall=0;
+      if(this.idx<this.chain.paths.length-1){this.idx++;this.si=0;this.first=true;this.endT=0;}
+      else{
+        const ep=path.getEndPose();
+        if(this.hold_end){this.mode='hold';this.hold=ep;}
+        else{this.mode='idle';mecanum(0,0,0);}
+      }
+    }
+  }
+}
+const Constants={createFollower:()=>new Follower()};
+
+/* ---------- inputs ---------- */
+const KEYS=['left_stick_x','left_stick_y','right_stick_x','right_stick_y','left_trigger','right_trigger'];
+const BTNS=['a','b','x','y','left_bumper','right_bumper','dpad_up','dpad_down','dpad_left','dpad_right','start','back','left_stick_button','right_stick_button','guide'];
+const blank=()=>{const o={};KEYS.forEach(k=>o[k]=0);BTNS.forEach(k=>o[k]=false);return o;};
+const gamepad1=blank(),gamepad2=blank();
+const touch=blank(),keys=new Set(),taps=new Set();
+function kbState(){
+  const o=blank(),k=c=>keys.has(c)||taps.has(c);
+  o.left_stick_x=(k('KeyD')?1:0)-(k('KeyA')?1:0);
+  o.left_stick_y=(k('KeyS')?1:0)-(k('KeyW')?1:0);
+  o.right_stick_x=(k('KeyE')?1:0)-(k('KeyQ')?1:0);
+  o.a=k('Space');o.b=k('KeyB');o.x=k('KeyX');o.y=k('KeyY');
+  o.left_bumper=k('KeyR');o.right_bumper=k('KeyF');
+  o.left_trigger=k('KeyT')?1:0;o.right_trigger=k('KeyG')?1:0;
+  o.dpad_up=k('ArrowUp');o.dpad_down=k('ArrowDown');o.dpad_left=k('ArrowLeft');o.dpad_right=k('ArrowRight');
+  return o;
+}
+function padState(p){
+  const o=blank(),dz=v=>Math.abs(v)<0.07?0:v,b=i=>p.buttons[i]&&p.buttons[i].pressed;
+  o.left_stick_x=dz(p.axes[0]||0);o.left_stick_y=dz(p.axes[1]||0);o.right_stick_x=dz(p.axes[2]||0);o.right_stick_y=dz(p.axes[3]||0);
+  o.a=b(0);o.b=b(1);o.x=b(2);o.y=b(3);o.left_bumper=b(4);o.right_bumper=b(5);
+  o.left_trigger=p.buttons[6]?p.buttons[6].value:0;o.right_trigger=p.buttons[7]?p.buttons[7].value:0;
+  o.back=b(8);o.start=b(9);o.left_stick_button=b(10);o.right_stick_button=b(11);
+  o.dpad_up=b(12);o.dpad_down=b(13);o.dpad_left=b(14);o.dpad_right=b(15);o.guide=b(16);
+  return o;
+}
+function merge(target,list){
+  for(const k of KEYS){let m=0;for(const s of list)if(Math.abs(s[k])>Math.abs(m))m=s[k];target[k]=m;}
+  for(const k of BTNS){let v=false;for(const s of list)if(s[k])v=true;target[k]=v;}
+}
+let padCount=0;
+function readInputs(){
+  let pads=[];
+  try{pads=[...(navigator.getGamepads?navigator.getGamepads():[])].filter(p=>p&&p.connected);}catch(e){}
+  if(pads.length!==padCount){padCount=pads.length;$('padStat').textContent=padCount?('Gamepad connected ('+padCount+')'):'Keyboard / touch / gamepad';}
+  merge(gamepad1,[kbState(),touch].concat(pads[0]?[padState(pads[0])]:[]));
+  taps.clear();
+  merge(gamepad2,pads[1]?[padState(pads[1])]:[blank()]);
+}
+document.addEventListener('keydown',e=>{
+  const t=e.target&&e.target.tagName;if(t==='TEXTAREA'||t==='INPUT'||t==='SELECT')return;
+  keys.add(e.code);taps.add(e.code);
+  if(e.code==='Space'||e.code.startsWith('Arrow'))e.preventDefault();
+});
+document.addEventListener('keyup',e=>keys.delete(e.code));
+window.addEventListener('blur',()=>keys.clear());
+function bindStick(el,kx,ky){
+  const knob=el.firstElementChild;let id=null;
+  function upd(e){
+    const r=el.getBoundingClientRect(),R=r.width/2;
+    let dx=(e.clientX-(r.left+R))/R,dy=(e.clientY-(r.top+R))/R;const m=Math.hypot(dx,dy);
+    if(m>1){dx/=m;dy/=m;}
+    knob.style.transform='translate('+(dx*R*0.55)+'px,'+(dy*R*0.55)+'px)';
+    touch[kx]=Math.abs(dx)<0.08?0:dx;touch[ky]=Math.abs(dy)<0.08?0:dy;
+  }
+  function end(){id=null;knob.style.transform='';touch[kx]=0;touch[ky]=0;}
+  el.addEventListener('pointerdown',e=>{id=e.pointerId;el.setPointerCapture(id);upd(e);e.preventDefault();});
+  el.addEventListener('pointermove',e=>{if(e.pointerId===id)upd(e);});
+  el.addEventListener('pointerup',end);el.addEventListener('pointercancel',end);
+}
+bindStick($('sL'),'left_stick_x','left_stick_y');
+bindStick($('sR'),'right_stick_x','right_stick_y');
+document.querySelectorAll('#bg button').forEach(btn=>{
+  const k=btn.dataset.b,analog=k.endsWith('trigger');
+  const set=v=>{touch[k]=analog?(v?1:0):v;btn.classList.toggle('on',v);};
+  btn.addEventListener('pointerdown',e=>{btn.setPointerCapture(e.pointerId);set(true);e.preventDefault();});
+  ['pointerup','pointercancel','lostpointercapture'].forEach(ev=>btn.addEventListener(ev,()=>set(false)));
+});
+
+/* ---------- run control ---------- */
+let run=null;
+const logEl=$('log');
+function print(...a){
+  const d=document.createElement('div');d.textContent=a.map(x=>typeof x==='object'?JSON.stringify(x):String(x)).join(' ');
+  logEl.appendChild(d);while(logEl.childNodes.length>200)logEl.removeChild(logEl.firstChild);logEl.scrollTop=1e9;
+}
+function printErr(m){teleText='ERROR: '+m;const d=document.createElement('div');d.className='err';d.textContent=m;logEl.appendChild(d);logEl.scrollTop=1e9;}
+function makeApi(r){
+  const never=()=>new Promise(()=>{});
+  const active=()=>r.started&&!r.stop&&!r.dead;
+  const idle=()=>r.dead?never():new Promise(res=>r.idleW.push(res));
+  const sleep=ms=>r.dead?never():new Promise(res=>r.sleepW.push({t:simT+(+ms||0)/1000,res}));
+  async function driveTo(tx,ty,power){
+    tx-=72;ty-=72;
+    power=clamp(power===undefined?0.6:+power,0.1,1);
+    const hold=W.th,t0=simT;
+    while(active()){
+      const dx=tx-W.x,dy=ty-W.y,d=Math.hypot(dx,dy);
+      if(d<1.2||simT-t0>10)break;
+      const sp=Math.min(power,Math.max(0.15,d*0.045));
+      const vx=dx/d*sp,vy=dy/d*sp,c=Math.cos(W.th),s=Math.sin(W.th);
+      const he=normRad(hold-W.th);
+      mecanum(vx*c+vy*s,vx*s-vy*c,clamp(-he*2.5,-0.4,0.4));
+      await idle();
+    }
+    mecanum(0,0,0);
+  }
+  async function turnTo(deg,power){
+    power=clamp(power===undefined?0.5:+power,0.1,1);
+    const t0=simT;
+    while(active()){
+      const e=normDeg(deg-W.th*180/Math.PI);
+      if((Math.abs(e)<1.5&&Math.abs(W.w)<0.3)||simT-t0>6)break;
+      let p=clamp(e*0.02,-power,power);
+      if(Math.abs(p)<0.12)p=0.12*Math.sign(p||1);
+      mecanum(0,0,-p);
+      await idle();
+    }
+    mecanum(0,0,0);
+  }
+  const hw=n=>{if(!(n in dev)){throw new Error('hardwareMap: no device named "'+n+'". Available: '+Object.keys(dev).join(', '));}return dev[n];};
+  const hardwareMap={get(a,b){return hw(typeof a==='string'?a:b);},dcMotor:{get:n=>hw(n)},servo:{get:n=>hw(n)}};
+  return {gamepad1,gamepad2,telemetry,hardwareMap,FIELD,DcMotor,DcMotorSimple,
+    Pose,BezierLine,BezierCurve,Path,PathChain,Constants,Timer,
+    opModeIsActive:active,isStopRequested:()=>r.stop||r.dead,
+    waitForStart:()=>{if(r.started||r.stop)return Promise.resolve();if(r.dead)return never();return new Promise(res=>r.startW.push(res));},
+    opModeInInit:()=>!r.started&&!r.stop&&!r.dead,
+    requestOpModeStop:()=>{if(!r.stop){r.stop=true;const sw=r.startW;r.startW=[];sw.forEach(f=>f());}},
+    idle,sleep,getRuntime:()=>r.started?simT-r.t0:0,resetRuntime:()=>{r.t0=simT;},
+    print,console:{log:print,warn:print,error:printErr},
+    driveTo,turnTo,mecanumDrive:mecanum};
+}
+function wake(){
+  const r=run;if(!r)return;
+  const iw=r.idleW;r.idleW=[];iw.forEach(f=>f());
+  if(r.sleepW.length){const keep=[];for(const s of r.sleepW){if(s.t<=simT||r.stop)s.res();else keep.push(s);}r.sleepW=keep;}
+}
+function zeroMotors(){['leftFront','rightFront','leftBack','rightBack','intake','shooter'].forEach(n=>dev[n].setPower(0));dev.feeder.setPosition(0);}
+function killRun(){if(run&&!run.dead){run.stop=true;run.dead=true;run.finished=true;}}
+function finish(r){if(run!==r)return;r.finished=true;r.stop=true;r.dead=true;zeroMotors();}
+const JAVA_RE=/(^|\n)\s*(package|import)\s+[\w.*]+\s*;|\b(class|enum)\s+\w+[^{;]*\bextends\s+(Linear)?OpMode\b|\bpublic\s+(final\s+)?class\b/;
+function isJava(src){return JAVA_RE.test(src);}
+function parseHw(){
+  const o={};
+  for(const line of $('hwNames').value.split('\n')){
+    const m=line.replace(/#.*|\/\/.*/,'').match(/^\s*([^=:]+?)\s*[=:]\s*(\w+)\s*$/);
+    if(m)o[m[1].trim()]=m[2];
+  }
+  return o;
+}
+function applyWiring(java){
+  [dev.intake,dev.shooter,dev.transfer].forEach(m=>{m.ignoreDir=java;});   // Java code reverses these to make positive = in/out; the sim is already wired that way
+  let w=$('wiring').value;if(w==='auto')w=java?'L':'0';
+  dev.leftFront.base=dev.leftBack.base=(w==='L')?-1:1;
+  dev.rightFront.base=dev.rightBack.base=(w==='R')?-1:1;
+}
+async function runJava(r,api,src){
+  if(typeof JavaCompiler==='undefined')throw new Error('java.js did not load, so Java is unavailable. Reload the page.');
+  let comp;
+  try{comp=JavaCompiler.compile(src,$('opSel').value||lsGet('ftcsim2.op.'+cur.id)||cur.defOp);}
+  catch(e){throw new Error('Java compile error, '+(e&&e.message?e.message:e));}
+  const rt=JavaRuntime.make(api,{dev,Motor,Servo,Pose,BezierLine,BezierCurve,Path,PathChain,Timer,Constants,
+    hwConfig:parseHw(),simTime:()=>simT,addExtra:m=>W.extra.push(m),warn:m=>print('\u26a0 '+m)});
+  const names=Object.keys(rt);
+  let mod;
+  try{mod=new Function(...names,'return (function(){"use strict";\n'+comp.js+'\n})();')(...names.map(n=>rt[n]));}
+  catch(e){throw new Error('Could not run the translated code: '+e.message);}
+  const op=new mod.cls();rt.$bind(op);
+  print('Java OpMode '+comp.className+' ('+(comp.kind==='linear'?'LinearOpMode':'iterative OpMode')+')');
+  if(comp.kind==='linear'){await op.runOpMode();return;}
+  const flush=()=>{if(telemetry._p.length)telemetry.update();};
+  await op.init();flush();
+  while(!r.started&&!r.stop&&!r.dead){await op.init_loop();flush();await api.idle();}
+  if(r.stop||r.dead)return;
+  await op.start();flush();
+  while(api.opModeIsActive()){op.time=api.getRuntime();await op.loop();flush();await api.idle();}
+  await op.stop();
+}
+function initRun(){
+  killRun();resetWorld();logEl.textContent='';
+  if(!$('code').value.trim()){run=null;printErr('No code yet: paste your OpMode in the Code tab first.');setTab('code');return;}
+  const r={started:false,stop:false,dead:false,finished:false,idleW:[],sleepW:[],startW:[],t0:0};
+  run=r;
+  const src=$('code').value,java=isJava(src);
+  applyWiring(java);
+  (async()=>{
+    try{
+      const api=makeApi(r);
+      if(java){await runJava(r,api,src);}
+      else{
+        const names=Object.keys(api);
+        const fn=new Function(...names,src+'\n;return (typeof runOpMode==="function")?runOpMode:null;');
+        const op=fn(...names.map(n=>api[n]));
+        if(!op)throw new Error('Define  async function runOpMode() { ... }');
+        await op();
+      }
+    }catch(e){if(!r.dead||!r.stop)printErr((e&&e.name&&e.name!=='Error'&&e.name!=='JavaError'?e.name+': ':'')+(e&&e.message?e.message:e));}
+    finally{finish(r);}
+  })();
+}
+function applyHiveStart(){   // which alliance am I (left half red, right half blue), and which CELL starts facing up: the one on my side
+  W.al=W.x>0?1:0;
+  const hs=$('hiveStart').value,mine=W.hives[W.al],other=W.hives[1-W.al];
+  const rs=hs==='top'?1:-1;     // RED hive's open cell faces the bottom wall; BLUE is the 180-degree rotation of RED (faces the top wall)
+  W.hives[0].s=rs;W.hives[1].s=-rs;
+  [mine,other].forEach(hv=>{hv.cells={t:[],b:[]};hv.cells[hv.s>0?'t':'b']=['n','n','n'];});
+}
+function startRun(){
+  if(!run||run.finished)initRun();
+  const r=run;if(!r)return;if(r.started||r.stop)return;
+  r.started=true;r.t0=simT;
+  applyHiveStart();
+  const sw=r.startW;r.startW=[];sw.forEach(f=>f());
+}
+function stopRun(){
+  const r=run;if(!r||r.finished)return;
+  r.stop=true;const sw=r.startW;r.startW=[];sw.forEach(f=>f());
+  setTimeout(()=>{if(run===r&&!r.finished)finish(r);},600);
+}
+function resetAll(){killRun();resetWorld();run=null;logEl.textContent='';}
+
+/* ---------- main loop ---------- */
+const mc=new MessageChannel(),tq=[];
+mc.port1.onmessage=()=>{const f=tq.shift();if(f)f();};
+const tick=()=>new Promise(r=>{tq.push(r);mc.port2.postMessage(0);});
+let finalScore=null;
+function step(){
+  if(!(run&&run.started&&!run.finished)&&!(W.shots>0))applyHiveStart();
+  physicsRobot(DT);physicsBalls(DT);simT+=DT;
+  const r=run,lim=limit();
+  if(r&&r.started&&!r.stop&&lim===30&&!touchingWall())W.left=true;   // LEAVE: robot moved off the wall
+  if(r&&r.started&&!r.stop&&lim>0&&simT-r.t0>=lim){
+    finalScore=scoreNow();stopRun();
+    printErr('Match over ('+lim+' s). Final score '+finalScore.total);
+    {const hv=W.hives[W.al];if(W.shots>0&&hv.tips===0&&hv.cells[hv.s>0?'t':'b'].every(c=>c==='n'))printErr('No shot entered your hive\'s open cell. It faces the '+(hv.s>0?'top':'bottom')+' wall: set "Hive starts facing" so the open cell is on the side your robot shoots from.');}
+  }
+  wake();
+}
+let last=performance.now(),acc=0,busy=false;
+function frame(now){
+  requestAnimationFrame(frame);
+  if(busy)return;
+  busy=true;
+  (async()=>{
+    try{
+      readInputs();
+      const speed=+$('speed').value;
+      acc+=Math.min(0.1,(now-last)/1000)*speed;last=now;
+      while(acc>=DT){step();acc-=DT;await tick();}
+      draw();
+    }catch(e){printErr('Sim error: '+e.message);}
+    busy=false;
+  })();
+}
+
+/* ---------- drawing ---------- */
+const cv=$('cv'),ctx=cv.getContext('2d');
+const WALL=3;                                   // perimeter wall drawn outside the 144 in field
+let S=3,CSS=400,bgLayer=null,frameN=0;
+function fit(){
+  const wrap=cv.parentElement;
+  const wide=window.matchMedia('(min-width:900px)').matches;
+  const top=$('pField').getBoundingClientRect().top+window.scrollY;
+  const avail=window.innerHeight-(wide?top:Math.min(top,window.innerHeight*0.32))-24;
+  CSS=Math.floor(Math.max(260,Math.min(wrap.clientWidth,wide?avail:Math.max(avail,wrap.clientWidth*0.9))));
+  const dpr=Math.min(window.devicePixelRatio||1,2);
+  cv.style.width=CSS+'px';cv.style.height=CSS+'px';
+  cv.width=Math.round(CSS*dpr);cv.height=Math.round(CSS*dpr);
+  S=cv.width/(144+2*WALL);
+  bgLayer=null;
+  fitGraph();
+}
+const X=x=>(x+HALF+WALL)*S,Y=y=>(HALF+WALL-y)*S;
+function rect(x0,y0,x1,y1,fill,stroke,dash,c=ctx){
+  c.beginPath();c.rect(X(x0),Y(y1),(x1-x0)*S,(y1-y0)*S);
+  if(fill){c.fillStyle=fill;c.fill();}
+  if(stroke){c.setLineDash(dash||[]);c.strokeStyle=stroke;c.lineWidth=0.5*S;c.stroke();c.setLineDash([]);}
+}
+const AL=['#ff4d5e','#3d8bff'],ALd=['rgba(255,77,94,','rgba(61,139,255,'];
+/* the parts of the field that never move, drawn once per resize */
+function buildBg(){
+  const c=document.createElement('canvas');c.width=cv.width;c.height=cv.height;
+  const g=c.getContext('2d');
+  // wall
+  const wg=g.createLinearGradient(0,0,0,c.height);wg.addColorStop(0,'#2b313d');wg.addColorStop(1,'#1c2029');
+  g.fillStyle=wg;g.beginPath();g.roundRect(0,0,c.width,c.height,WALL*S*1.4);g.fill();
+  // foam tiles: 6 x 6 of 24 in, alternating shade with a soft bevel
+  let seed=7;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
+  for(let i=0;i<6;i++)for(let j=0;j<6;j++){
+    const x=X(-72+i*24),y=Y(72-j*24),w=24*S;
+    const t=g.createLinearGradient(x,y,x+w,y+w);
+    const base=(i+j)%2?[66,72,82]:[72,78,89];
+    t.addColorStop(0,`rgb(${base[0]+6},${base[1]+6},${base[2]+7})`);t.addColorStop(1,`rgb(${base[0]-4},${base[1]-4},${base[2]-3})`);
+    g.fillStyle=t;g.fillRect(x,y,w,w);
+    g.fillStyle='rgba(255,255,255,.025)';
+    for(let k=0;k<70;k++){g.fillRect(x+rnd()*w,y+rnd()*w,0.35*S,0.35*S);}
+  }
+  g.strokeStyle='rgba(15,18,24,.55)';g.lineWidth=0.35*S;
+  for(let i=0;i<=6;i++){g.beginPath();g.moveTo(X(-72+i*24),Y(72));g.lineTo(X(-72+i*24),Y(-72));g.moveTo(X(-72),Y(72-i*24));g.lineTo(X(72),Y(72-i*24));g.stroke();}
+  // inner wall lip
+  g.strokeStyle='rgba(0,0,0,.55)';g.lineWidth=0.8*S;g.strokeRect(X(-72),Y(72),144*S,144*S);
+  g.strokeStyle='rgba(255,255,255,.07)';g.lineWidth=0.3*S;g.strokeRect(X(-72)-0.7*S,Y(72)-0.7*S,144*S+1.4*S,144*S+1.4*S);
+  // alliance stripes on the wall: red on the left, blue on the right
+  g.fillStyle=AL[0];g.fillRect(X(-72)-WALL*S+0.6*S,Y(72),0.9*S,144*S);
+  g.fillStyle=AL[1];g.fillRect(X(72)+WALL*S-1.5*S,Y(72),0.9*S,144*S);
+  // loading zones (tape outline + hatching) and gardens
+  for(let a=0;a<2;a++){
+    const z=LZ[a];rect(z.x0,z.y0,z.x1,z.y1,ALd[a]+'.16)',null,null,g);
+    g.save();g.beginPath();g.rect(X(z.x0),Y(z.y1),(z.x1-z.x0)*S,(z.y1-z.y0)*S);g.clip();
+    g.strokeStyle=ALd[a]+'.22)';g.lineWidth=0.5*S;
+    for(let k=-40;k<40;k+=3){g.beginPath();g.moveTo(X(z.x0+k),Y(z.y0));g.lineTo(X(z.x0+k+30),Y(z.y0+30));g.stroke();}
+    g.restore();
+    g.strokeStyle=AL[a];g.lineWidth=0.9*S;g.strokeRect(X(z.x0),Y(z.y1),(z.x1-z.x0)*S,(z.y1-z.y0)*S);
+    const d=GD[a];rect(d.x0,d.y0,d.x1,d.y1,AL[a],null,null,g);
+  }
+  // field labels
+  g.fillStyle='rgba(255,255,255,.13)';g.font='700 '+(3.2*S)+'px '+getComputedStyle(document.body).fontFamily;g.textAlign='center';g.textBaseline='middle';
+  g.save();g.translate(X(-66.5),Y(25.5));g.rotate(-Math.PI/2);g.fillText('LOADING',0,0);g.restore();
+  g.save();g.translate(X(66.5),Y(-25.5));g.rotate(Math.PI/2);g.fillText('LOADING',0,0);g.restore();
+  // corner coordinate ticks (Pedro origin bottom-left)
+  g.fillStyle='rgba(255,255,255,.35)';g.font='600 '+(2.2*S)+'px ui-monospace,Menlo,monospace';g.textAlign='left';g.textBaseline='bottom';
+  g.fillText('(0,0)',X(-71),Y(-71));
+  return c;
+}
+const BC={P:['#fff3b0','#f4d03f','#a8860b'],N:['#ffb4a8','#e0453a','#8e1d15']};
+function ballG(x,y,r,c){
+  const gr=ctx.createRadialGradient(x-r*0.35,y-r*0.4,r*0.1,x,y,r);
+  gr.addColorStop(0,BC[c][0]);gr.addColorStop(0.55,BC[c][1]);gr.addColorStop(1,BC[c][2]);
+  ctx.fillStyle=gr;ctx.beginPath();ctx.arc(x,y,r,0,7);ctx.fill();
+}
+function ball(b){
+  const r=b.r*S,lift=(b.z-b.r);
+  const sx=X(b.x)+lift*0.08*S,sy=Y(b.y)+lift*0.12*S;           // shadow drifts away as the ball rises
+  ctx.fillStyle='rgba(0,0,0,'+Math.max(0.12,0.38-lift/200)+')';ctx.beginPath();ctx.ellipse(sx,sy,r*(1+lift/90),r*0.85*(1+lift/90),0,0,7);ctx.fill();
+  const sc=1+lift/50,px=X(b.x),py=Y(b.y)-lift*0.45*S;
+  if(lift>0.5){                                                   // flight arc trail
+    (b.tr=b.tr||[]).push([px,py]);if(b.tr.length>16)b.tr.shift();
+    ctx.lineCap='round';
+    for(let i=1;i<b.tr.length;i++){ctx.strokeStyle=(b.c==='P'?'rgba(244,208,63,':'rgba(224,69,58,')+(i/b.tr.length*0.5)+')';ctx.lineWidth=r*sc*(i/b.tr.length)*1.1;ctx.beginPath();ctx.moveTo(b.tr[i-1][0],b.tr[i-1][1]);ctx.lineTo(b.tr[i][0],b.tr[i][1]);ctx.stroke();}
+  }else if(b.tr)b.tr=null;
+  ballG(px,py,r*sc,b.c);
+}
+function drawHive(h,i){
+  const x0=X(h.xc-HV.halfW/2),w=HV.halfW*S,y0=Y(HV.halfD),hh=2*HV.halfD*S;
+  // body
+  const g=ctx.createLinearGradient(0,y0,0,y0+hh);g.addColorStop(0,ALd[i]+'.55)');g.addColorStop(0.5,ALd[i]+'.38)');g.addColorStop(1,ALd[i]+'.55)');
+  ctx.fillStyle=g;ctx.fillRect(x0,y0,w,hh);
+  // honeycomb texture
+  ctx.save();ctx.beginPath();ctx.rect(x0,y0,w,hh);ctx.clip();
+  ctx.strokeStyle='rgba(255,255,255,.07)';ctx.lineWidth=0.3*S;const hr=2.6*S;
+  for(let yy=y0;yy<y0+hh+hr;yy+=hr*1.5)for(let xx=x0,k=0;xx<x0+w+hr;xx+=hr*1.732,k++){
+    const ox=((yy-y0)/(hr*1.5))%2?hr*0.866:0;ctx.beginPath();
+    for(let a=0;a<6;a++){const an=a*Math.PI/3+Math.PI/6;ctx[a?'lineTo':'moveTo'](xx+ox+Math.cos(an)*hr*0.95,yy+Math.sin(an)*hr*0.95);}ctx.closePath();ctx.stroke();
+  }
+  ctx.restore();
+  // two cells: the open (up-facing) one glows and shows a fill gauge
+  for(const sd of[1,-1]){
+    const up=sd===h.s,cell=h.cells[sd>0?'t':'b'],f=Math.min(1,cellW(cell)/CELL_WEIGHT);
+    const cy=sd>0?Y(HV.halfD-1.4):Y(-HV.halfD+1.4),cw=2*HV.cellHalf*S,cx=X(h.xc-HV.cellHalf);
+    ctx.fillStyle='rgba(0,0,0,.45)';ctx.beginPath();ctx.roundRect(cx,cy-1.1*S,cw,2.2*S,1.1*S);ctx.fill();
+    if(f>0){ctx.fillStyle=up?'#ffd166':'rgba(255,255,255,.35)';ctx.beginPath();ctx.roundRect(cx,cy-1.1*S,cw*f,2.2*S,1.1*S);ctx.fill();}
+    if(up){
+      const p=0.5+0.5*Math.sin(frameN*0.08);
+      ctx.save();ctx.shadowColor='#7CFC9A';ctx.shadowBlur=(6+6*p)*S/3;
+      ctx.strokeStyle='#7CFC9A';ctx.lineWidth=1.4*S;ctx.lineCap='round';
+      ctx.beginPath();ctx.moveTo(X(h.xc-HV.cellHalf),Y(sd*HV.halfD));ctx.lineTo(X(h.xc+HV.cellHalf),Y(sd*HV.halfD));ctx.stroke();ctx.restore();
+    }
+    ctx.fillStyle=up?'#fff':'rgba(255,255,255,.55)';ctx.font='700 '+(2.4*S)+'px ui-monospace,Menlo,monospace';ctx.textAlign='center';ctx.textBaseline='middle';
+    ctx.fillText(cellW(cell).toFixed(1)+' / 8',X(h.xc),sd>0?Y(HV.halfD-5):Y(-HV.halfD+5));
+  }
+  // tip counter badge
+  ctx.fillStyle='rgba(0,0,0,.45)';ctx.beginPath();ctx.arc(X(h.xc),Y(0),5*S,0,7);ctx.fill();
+  ctx.strokeStyle=AL[i];ctx.lineWidth=0.6*S;ctx.stroke();
+  ctx.fillStyle='#fff';ctx.font='800 '+(4.4*S)+'px ui-monospace,Menlo,monospace';ctx.fillText(h.tips,X(h.xc),Y(0)+0.2*S);
+  ctx.fillStyle='rgba(255,255,255,.6)';ctx.font='700 '+(1.7*S)+'px ui-monospace,Menlo,monospace';ctx.fillText('TIPS',X(h.xc),Y(-3.4));
+}
+function drawFlower(f){
+  const open=flowerOpen(),n=f.items.length,hasN=f.items.includes('N'),cx=X(f.x),cy=Y(f.y);
+  ctx.fillStyle='rgba(0,0,0,.3)';ctx.beginPath();ctx.arc(cx+0.6*S,cy+0.9*S,5.6*S,0,7);ctx.fill();
+  for(let k=0;k<6;k++){
+    const a=k*Math.PI/3+0.3,px=cx+Math.cos(a)*3.4*S,py=cy+Math.sin(a)*3.4*S;
+    const g=ctx.createRadialGradient(px,py,0.2*S,px,py,2.5*S);
+    g.addColorStop(0,hasN?'#ff9a8f':'#f0d4ff');g.addColorStop(1,hasN?'#c0392b':'#a46ad6');
+    ctx.fillStyle=g;ctx.beginPath();ctx.ellipse(px,py,2.5*S,1.9*S,a,0,7);ctx.fill();
+  }
+  ctx.fillStyle=open?'#fff8d6':'#2b2f38';ctx.beginPath();ctx.arc(cx,cy,FL.r*1.1*S,0,7);ctx.fill();
+  ctx.strokeStyle=open?'#ffd166':'#555c6b';ctx.lineWidth=0.4*S;ctx.stroke();
+  ctx.fillStyle=open?'#1a1200':'#c9cfdb';ctx.font='800 '+(2.6*S)+'px ui-monospace,Menlo,monospace';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(n,cx,cy+0.15*S);
+}
+function drawRobot(){
+  const c=Math.cos(W.th),s=Math.sin(W.th),al=W.al||0;
+  if($('optAim').checked&&W.fly>0.05){
+    const g=ctx.createLinearGradient(X(W.x),Y(W.y),X(W.x+c*120),Y(W.y+s*120));
+    g.addColorStop(0,'rgba(255,209,102,.75)');g.addColorStop(1,'rgba(255,209,102,0)');
+    ctx.strokeStyle=g;ctx.lineWidth=0.45*S;ctx.setLineDash([1.6*S,1.2*S]);
+    ctx.beginPath();ctx.moveTo(X(W.x+c*RH),Y(W.y+s*RH));ctx.lineTo(X(W.x+c*120),Y(W.y+s*120));ctx.stroke();ctx.setLineDash([]);
+  }
+  ctx.save();ctx.translate(X(W.x),Y(W.y));ctx.rotate(-W.th);ctx.scale(S,S);
+  // drop shadow
+  ctx.save();ctx.shadowColor='rgba(0,0,0,.6)';ctx.shadowBlur=2.5*S;ctx.shadowOffsetY=0.8*S;
+  ctx.fillStyle='#1a1e26';ctx.beginPath();ctx.roundRect(-RH,-RH,2*RH,2*RH,1.6);ctx.fill();ctx.restore();
+  // bumpers in alliance colour
+  ctx.fillStyle=AL[al];ctx.beginPath();ctx.roundRect(-RH,-RH,2*RH,2*RH,1.6);ctx.fill();
+  const pg=ctx.createLinearGradient(-RH,-RH,RH,RH);pg.addColorStop(0,'#2e3542');pg.addColorStop(1,'#1d222c');
+  ctx.fillStyle=pg;ctx.beginPath();ctx.roundRect(-RH+1.2,-RH+1.2,2*RH-2.4,2*RH-2.4,1);ctx.fill();
+  // mecanum wheels with rollers
+  const wx=RH-3.2;
+  for(const sx of[-1,1])for(const sy of[-1,1]){
+    const cx=sx*wx,cy=sy*(RH-1.9);
+    ctx.fillStyle='#0d0f14';ctx.beginPath();ctx.roundRect(cx-2.4,cy-1.1,4.8,2.2,0.5);ctx.fill();
+    ctx.strokeStyle='#4b5466';ctx.lineWidth=0.3;ctx.beginPath();
+    const dir=sx*sy>0?1:-1,off=((W.rollerPh*0.3)%1.2+1.2)%1.2;
+    for(let k=-2.4+off;k<2.4;k+=1.2){ctx.moveTo(cx+k,cy-1);ctx.lineTo(cx+k+dir*0.9,cy+1);}ctx.stroke();
+  }
+  // intake roller
+  const on=dev.intake.eff()>0.1,rev=dev.intake.eff()<-0.1;
+  ctx.save();ctx.rotate(-inA);
+  ctx.fillStyle=on?'#ffd166':rev?'#ff6b6b':'#6b7385';ctx.beginPath();ctx.roundRect(RH-0.2,-RH+1.2,2.4,2*RH-2.4,0.8);ctx.fill();
+  if(on){ctx.save();ctx.shadowColor='#ffd166';ctx.shadowBlur=3*S;ctx.fill();ctx.restore();}
+  ctx.strokeStyle='rgba(0,0,0,.55)';ctx.lineWidth=0.45;ctx.setLineDash([1,1]);ctx.lineDashOffset=W.rollerPh;
+  ctx.beginPath();ctx.moveTo(RH+1,-RH+1.4);ctx.lineTo(RH+1,RH-1.4);ctx.stroke();ctx.setLineDash([]);
+  ctx.restore();
+  // held elements in the hopper
+  W.held.forEach((col,i)=>{const yy=(i-1.5)*3.3,g=ctx.createRadialGradient(-4.6,yy-0.5,0.1,-4,yy,1.6);g.addColorStop(0,BC[col][0]);g.addColorStop(1,BC[col][1]);ctx.fillStyle=g;ctx.beginPath();ctx.arc(-4,yy,1.5,0,7);ctx.fill();});
+  // flywheel with speed ring
+  ctx.fillStyle='#0d0f14';ctx.beginPath();ctx.arc(2.2,0,4,0,7);ctx.fill();
+  ctx.strokeStyle='rgba(255,255,255,.08)';ctx.lineWidth=0.9;ctx.beginPath();ctx.arc(2.2,0,3.1,0,7);ctx.stroke();
+  ctx.strokeStyle=W.fly>0.92?'#4ade80':'#ffb020';ctx.lineCap='round';ctx.beginPath();ctx.arc(2.2,0,3.1,-Math.PI/2,-Math.PI/2+Math.max(0.01,W.fly*Math.PI*2));ctx.stroke();
+  ctx.strokeStyle='#7b8496';ctx.lineWidth=0.35;ctx.beginPath();
+  for(let k=0;k<3;k++){const a=W.flyAng+k*2.094;ctx.moveTo(2.2,0);ctx.lineTo(2.2+Math.cos(a)*2.2,Math.sin(a)*2.2);}ctx.stroke();
+  // heading arrow
+  ctx.fillStyle='#fff';ctx.beginPath();ctx.moveTo(RH-1.6,0);ctx.lineTo(RH-3.6,-1.5);ctx.lineTo(RH-3.6,1.5);ctx.closePath();ctx.fill();
+  ctx.restore();
+}
+function draw(){
+  frameN++;
+  if(!bgLayer)bgLayer=buildBg();
+  ctx.clearRect(0,0,cv.width,cv.height);
+  ctx.drawImage(bgLayer,0,0);
+  ctx.save();ctx.shadowColor='rgba(0,0,0,.55)';ctx.shadowBlur=3*S;ctx.shadowOffsetY=1*S;rect(-HV.halfW,-HV.halfD,HV.halfW,HV.halfD,'#252a35');ctx.restore();
+  W.hives.forEach(drawHive);
+  ctx.strokeStyle='#0d0f14';ctx.lineWidth=0.7*S;ctx.strokeRect(X(-HV.halfW),Y(HV.halfD),2*HV.halfW*S,2*HV.halfD*S);ctx.beginPath();ctx.moveTo(X(0),Y(HV.halfD));ctx.lineTo(X(0),Y(-HV.halfD));ctx.stroke();
+  W.flowers.forEach(drawFlower);
+  // driven trail, fading out with age
+  if($('optTrail').checked&&W.trail.length>1){
+    ctx.lineCap='round';ctx.lineJoin='round';const n=W.trail.length;
+    for(let i=1;i<n;i++){ctx.strokeStyle='rgba(255,255,255,'+(0.06+0.4*i/n)+')';ctx.lineWidth=0.5*S;ctx.beginPath();ctx.moveTo(X(W.trail[i-1][0]),Y(W.trail[i-1][1]));ctx.lineTo(X(W.trail[i][0]),Y(W.trail[i][1]));ctx.stroke();}
+  }
+  // Pedro paths: glow + control hull
+  W.pathViz.forEach(pv=>{
+    const pts=pv.pts,ctl=pv.ctl;
+    ctx.strokeStyle='rgba(34,211,238,.25)';ctx.lineWidth=0.4*S;ctx.setLineDash([1*S,1*S]);ctx.beginPath();
+    ctl.forEach((p,i)=>i?ctx.lineTo(X(p.x-72),Y(p.y-72)):ctx.moveTo(X(p.x-72),Y(p.y-72)));ctx.stroke();ctx.setLineDash([]);
+    ctx.save();ctx.shadowColor='#22d3ee';ctx.shadowBlur=2*S;ctx.strokeStyle='rgba(34,211,238,.9)';ctx.lineWidth=0.7*S;ctx.lineCap='round';ctx.beginPath();
+    pts.forEach((p,i)=>i?ctx.lineTo(X(p.x-72),Y(p.y-72)):ctx.moveTo(X(p.x-72),Y(p.y-72)));ctx.stroke();ctx.restore();
+    ctl.forEach((p,i)=>{const end=i===0||i===ctl.length-1;ctx.fillStyle=end?'#22d3ee':'#0b0d12';ctx.strokeStyle='#22d3ee';ctx.lineWidth=0.35*S;ctx.beginPath();ctx.arc(X(p.x-72),Y(p.y-72),(end?1:0.8)*S,0,7);ctx.fill();ctx.stroke();});
+  });
+  W.balls.filter(b=>b.z<=b.r+0.5).forEach(ball);
+  drawRobot();
+  W.balls.filter(b=>b.z>b.r+0.5).forEach(ball);
+  if($('tele').textContent!==teleText)$('tele').textContent=teleText;
+  drawPanels();
+}
+/* ---------- header, score tiles, HUD ---------- */
+const setTxt=(el,t)=>{if(el.textContent!==t)el.textContent=t;};
+function drawPanels(){
+  const sc=(run&&run.finished&&finalScore)?finalScore:scoreNow(),al=W.al||0;
+  setTxt($('scoreBig'),String(sc.total));setTxt($('scoreLbl'),(al?'BLUE':'RED')+' PTS');
+  $('scoreChip').classList.toggle('blue',!!al);
+  const tiles=[['tips',sc.tips],['cell',sc.cell],['flowers',sc.flower+sc.bonus],['garden',sc.garden],['leave',sc.leave],['park',sc.park],['shots',W.shots]];
+  const key=tiles.map(t=>t[1]).join(',');
+  const sb=$('scoreBar');
+  if(sb.dataset.v!==key){sb.dataset.v=key;sb.innerHTML=tiles.map(t=>'<div'+(t[1]>0&&t[0]!=='shots'?' class="hot"':'')+'><b>'+t[1]+'</b><span>'+t[0]+'</span></div>').join('');}
+  const hud='<span class="pill">x <b>'+(W.x+72).toFixed(1)+'</b> y <b>'+(W.y+72).toFixed(1)+'</b> θ <b>'+normDeg(W.th*180/Math.PI).toFixed(0)+'°</b></span>'
+    +'<span class="pill">fly <b>'+Math.round(W.fly*100)+'%</b></span><span class="pill">held <b>'+W.held.length+'/4</b></span>';
+  const hd=$('hud');if(hd.dataset.v!==hud){hd.dataset.v=hud;hd.innerHTML=hud;}
+  const r=run,st=$('status'),lim=limit();let t;
+  if(!r)t='IDLE';else if(r.finished)t='STOPPED';else if(r.stop)t='STOPPING';else if(!r.started)t='INIT';else t='RUNNING';
+  if(st.dataset.s!==t){st.dataset.s=t;st.textContent=t;}
+  const el=r&&r.started?(r.finished&&r.tEnd!==undefined?r.tEnd:simT)-r.t0:0;
+  if(r&&r.finished&&r.tEnd===undefined)r.tEnd=simT;
+  const v=lim>0?Math.max(0,lim-el):el;
+  setTxt($('timer'),Math.floor(v/60)+':'+String(Math.floor(v%60)).padStart(2,'0'));
+  const pct=lim>0?Math.min(100,el/lim*100):0;$('progBar').style.width=pct+'%';
+  sampleGraph();
+}
+/* ---------- live graph (speed, flywheel, turn rate) ---------- */
+const gcv=$('graph'),gctx=gcv.getContext('2d'),GN=240,gbuf=[];
+function fitGraph(){const d=Math.min(window.devicePixelRatio||1,2);gcv.width=Math.round(gcv.clientWidth*d)||300;gcv.height=Math.round(84*d);}
+let gLastT=-1;
+function sampleGraph(){
+  if(simT!==gLastT&&(run&&run.started&&!run.finished||simT-gLastT>0.05)){
+    if(simT<gLastT)gbuf.length=0;
+    gLastT=simT;gbuf.push([Math.hypot(W.vf,W.vr)/MAXV,W.fly,Math.abs(W.w)/MAXW]);if(gbuf.length>GN)gbuf.shift();
+  }
+  const w=gcv.width,h=gcv.height;gctx.clearRect(0,0,w,h);
+  gctx.strokeStyle='rgba(255,255,255,.06)';gctx.lineWidth=1;
+  for(let i=1;i<4;i++){gctx.beginPath();gctx.moveTo(0,h*i/4);gctx.lineTo(w,h*i/4);gctx.stroke();}
+  [['#22d3ee',0],['#ffb020',1],['#a78bfa',2]].forEach(([col,k])=>{
+    if(gbuf.length<2)return;
+    gctx.beginPath();gbuf.forEach((s,i)=>{const x=i/(GN-1)*w,y=h-3-Math.min(1,s[k])*(h-6);i?gctx.lineTo(x,y):gctx.moveTo(x,y);});
+    gctx.strokeStyle=col;gctx.lineWidth=1.6*(w/gcv.clientWidth||1);gctx.stroke();
+    if(k===0){gctx.lineTo((gbuf.length-1)/(GN-1)*w,h);gctx.lineTo(0,h);gctx.closePath();const g=gctx.createLinearGradient(0,0,0,h);g.addColorStop(0,'rgba(34,211,238,.25)');g.addColorStop(1,'rgba(34,211,238,0)');gctx.fillStyle=g;gctx.fill();}
+  });
+}
+
+/* ---------- UI wiring ---------- */
+/* ---------- editor: syntax highlight + line numbers ---------- */
+const JK=new Set('abstract assert break case catch class const continue default do else enum extends final finally for goto if implements import instanceof interface native new package private protected public return static super switch synchronized this throw throws transient try volatile while var let function async await of in yield typeof true false null'.split(' '));
+const JT=new Set('void boolean byte char short int long float double String Object Integer Double Boolean List ArrayList Map HashMap Pose Path PathChain Follower DcMotor DcMotorEx DcMotorSimple Servo CRServo IMU Telemetry ElapsedTime Command Math'.split(' '));
+const esc=s=>s.replace(/&/g,'&amp;').replace(/</g,'&lt;');
+const TOK=/(\/\*[\s\S]*?(?:\*\/|$)|\/\/[^\n]*)|("(?:[^"\\\n]|\\.)*"?|'(?:[^'\\\n]|\\.)*'?|`[^`]*`?)|(@\w+)|(\b\d[\d_]*\.?\d*(?:[eE][+-]?\d+)?[fFdDlL]?\b)|([A-Za-z_$][\w$]*)(\s*\()?/g;
+function highlight(src){
+  let out='',last=0,m;TOK.lastIndex=0;
+  while((m=TOK.exec(src))){
+    out+=esc(src.slice(last,m.index));last=TOK.lastIndex;
+    if(m[1])out+='<span class="tk-c">'+esc(m[1])+'</span>';
+    else if(m[2])out+='<span class="tk-s">'+esc(m[2])+'</span>';
+    else if(m[3])out+='<span class="tk-a">'+esc(m[3])+'</span>';
+    else if(m[4])out+='<span class="tk-n">'+m[4]+'</span>';
+    else{const w=m[5],cls=JK.has(w)?'tk-k':(JT.has(w)||/^[A-Z][a-z]/.test(w))?'tk-t':m[6]?'tk-f':'';out+=(cls?'<span class="'+cls+'">'+w+'</span>':w)+(m[6]?esc(m[6]):'');}
+  }
+  return out+esc(src.slice(last))+'\n';
+}
+let hlTimer=0,lastLines=0;
+function renderEditor(){
+  const src=$('code').value;
+  $('empty').classList.toggle('on',!src.trim());
+  $('hl').innerHTML=highlight(src);
+  const n=src.split('\n').length;
+  if(n!==lastLines){lastLines=n;let g='';for(let i=1;i<=n;i++)g+=i+'\n';$('gut').textContent=g;}
+  syncScroll();
+}
+function syncScroll(){const t=$('code');$('hl').scrollTop=t.scrollTop;$('hl').scrollLeft=t.scrollLeft;$('gut').scrollTop=t.scrollTop;}
+$('code').addEventListener('scroll',syncScroll,{passive:true});
+$('code').addEventListener('input',()=>{clearTimeout(hlTimer);hlTimer=setTimeout(renderEditor,$('code').value.length>60000?120:0);});
+
+const edits={};
+let cur=TEMPLATES[0];
+function lsGet(k){try{return localStorage.getItem(k);}catch(e){return null;}}
+function lsSet(k,v){try{localStorage.setItem(k,v);}catch(e){}}
+TEMPLATES.forEach(t=>{const o=document.createElement('option');o.value=t.id;o.textContent=t.name;$('tpl').appendChild(o);});
+let opTimer=0;
+function opList(){
+  clearTimeout(opTimer);
+  opTimer=setTimeout(()=>{
+    const src=$('code').value,row=$('opRow'),sel=$('opSel');
+    if(!isJava(src)||typeof JavaCompiler==='undefined'){row.style.display='none';return;}
+    let ops;try{ops=JavaCompiler.compile(src).opmodes;}catch(e){row.style.display='none';return;}
+    const prev=sel.value||lsGet('ftcsim2.op.'+cur.id)||cur.defOp;sel.textContent='';
+    ops.forEach(o=>{const e=document.createElement('option');e.value=o.cls;e.textContent=(o.type?o.type+': ':'')+o.name+(o.name!==o.cls?' ('+o.cls+')':'');sel.appendChild(e);});
+    if(ops.some(o=>o.cls===prev))sel.value=prev;
+    row.style.display=ops.length>1?'flex':'none';
+  },350);
+}
+function langUpdate(){opList();$('langLbl').textContent=!$('code').value.trim()?'Java or JavaScript':(isJava($('code').value)?'Java':'JavaScript')+' · auto-detected';}
+function loadTpl(id){
+  cur=TEMPLATES.find(t=>t.id===id)||TEMPLATES[0];
+  $('tpl').value=cur.id;
+  const saved=edits[cur.id]!==undefined?edits[cur.id]:lsGet('ftcsim2.code.'+cur.id);
+  $('code').value=saved!==null&&saved!==undefined?saved:cur.code;
+  $('timerMode').value=String(cur.timer);langUpdate();renderEditor();
+  { const v=lsGet('ftcsim2.in.'+cur.id)||cur.intake||'0';$('inSide').value=v;inA=+v*Math.PI/180; }
+}
+$('tpl').onchange=()=>{stopRun();loadTpl($('tpl').value);};
+$('code').addEventListener('input',()=>{edits[cur.id]=$('code').value;lsSet('ftcsim2.code.'+cur.id,$('code').value);langUpdate();});
+$('hwNames').value=lsGet('ftcsim2.hw')||'';
+$('hwNames').addEventListener('input',()=>lsSet('ftcsim2.hw',$('hwNames').value));
+$('wiring').value=lsGet('ftcsim2.wiring')||'auto';
+$('wiring').onchange=()=>lsSet('ftcsim2.wiring',$('wiring').value);
+$('code').addEventListener('keydown',e=>{
+  if(e.key==='Tab'){e.preventDefault();const t=e.target,s=t.selectionStart;t.value=t.value.slice(0,s)+'  '+t.value.slice(t.selectionEnd);t.selectionStart=t.selectionEnd=s+2;t.dispatchEvent(new Event('input'));}
+});
+$('bPaste').onclick=async()=>{
+  try{const t=await navigator.clipboard.readText();if(t&&t.trim()){$('code').value=t;$('code').dispatchEvent(new Event('input'));return;}}catch(e){}
+  $('code').focus();print('Your browser blocked clipboard reading: tap in the box and paste (long-press → Paste, or Ctrl+V).');
+};
+$('bDemo').onclick=()=>{stopRun();loadTpl('jauto');};
+$('bRestore').onclick=()=>{$('code').value=cur.code;$('code').dispatchEvent(new Event('input'));};
+$('bInit').onclick=()=>{finalScore=null;initRun();};
+function setTab(t){document.body.dataset.tab=t;document.querySelectorAll('.tabs button').forEach(x=>x.classList.toggle('on',x.dataset.tab===t));requestAnimationFrame(()=>{fit();if(t==='code')syncScroll();});}
+$('bStart').onclick=()=>{if(!run||run.finished)finalScore=null;startRun();if(run&&document.body.dataset.tab!=='field')setTab('field');};
+$('bStop').onclick=stopRun;
+$('bReset').onclick=()=>{finalScore=null;resetAll();};
+$('opSel').onchange=()=>lsSet('ftcsim2.op.'+cur.id,$('opSel').value);
+$('inSide').onchange=()=>{inA=+$('inSide').value*Math.PI/180;lsSet('ftcsim2.in.'+cur.id,$('inSide').value);};
+$('hiveStart').onchange=()=>applyHiveStart();
+$('hiveStart').value='auto';
+try{localStorage.removeItem('ftcsim2.hive')}catch(e){}
+$('robSize').onchange=()=>{RH=+$('robSize').value;lsSet('ftcsim2.rs',$('robSize').value);};
+$('robSize').value=lsGet('ftcsim2.rs')||'9';RH=+$('robSize').value;
+$('optHiveCol').onchange=()=>{hiveCol=$('optHiveCol').checked;};
+$('optExtra').onchange=()=>{finalScore=null;resetAll();};
+document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>setTab(b.dataset.tab));
+window.addEventListener('resize',fit);
+window.addEventListener('orientationchange',()=>setTimeout(fit,200));
+window.__ftc={get W(){return W;},get dev(){return dev;},get run(){return run;},score:()=>scoreNow()};
+
+resetWorld();
+loadTpl('paste');
+fit();
+requestAnimationFrame(()=>{fit();requestAnimationFrame(frame);});
+})();
+</script>
+</body>
+</html>
